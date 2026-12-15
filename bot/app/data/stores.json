@@ -1,0 +1,122 @@
+[
+ {
+  "id": "s1",
+  "name": "Bodom Market",
+  "kind": "supermarket",
+  "address": "Amir Temur ko'chasi, 41",
+  "district": "Yunusobod",
+  "lat": 41.3401,
+  "lng": 69.2854,
+  "trust": 92
+ },
+ {
+  "id": "s2",
+  "name": "Oila Savdo",
+  "kind": "minimarket",
+  "address": "Bunyodkor shoh ko'chasi, 12",
+  "district": "Chilonzor",
+  "lat": 41.2856,
+  "lng": 69.2035,
+  "trust": 47
+ },
+ {
+  "id": "s3",
+  "name": "Nur Supermarket",
+  "kind": "supermarket",
+  "address": "Mustaqillik ko'chasi, 7",
+  "district": "Mirzo Ulug'bek",
+  "lat": 41.3259,
+  "lng": 69.3341,
+  "trust": 78
+ },
+ {
+  "id": "s4",
+  "name": "Tong Non",
+  "kind": "bakery",
+  "address": "Qatortol ko'chasi, 3A",
+  "district": "Chilonzor",
+  "lat": 41.2925,
+  "lng": 69.2222,
+  "trust": 88
+ },
+ {
+  "id": "s5",
+  "name": "Baraka 24",
+  "kind": "minimarket",
+  "address": "Farg'ona yo'li, 58",
+  "district": "Yashnobod",
+  "lat": 41.2981,
+  "lng": 69.3297,
+  "trust": 61
+ },
+ {
+  "id": "s6",
+  "name": "Ipak Mart",
+  "kind": "supermarket",
+  "address": "Shota Rustaveli, 115",
+  "district": "Yakkasaroy",
+  "lat": 41.2847,
+  "lng": 69.2601,
+  "trust": 83
+ },
+ {
+  "id": "s7",
+  "name": "Sarbon Mini",
+  "kind": "minimarket",
+  "address": "Sebzor ko'chasi, 20",
+  "district": "Shayxontohur",
+  "lat": 41.3264,
+  "lng": 69.2462,
+  "trust": 39
+ },
+ {
+  "id": "s8",
+  "name": "Navro'z Market",
+  "kind": "supermarket",
+  "address": "Labzak ko'chasi, 66",
+  "district": "Shayxontohur",
+  "lat": 41.3207,
+  "lng": 69.2575,
+  "trust": 74
+ },
+ {
+  "id": "s9",
+  "name": "Shifo Dorixona",
+  "kind": "pharmacy",
+  "address": "Oybek ko'chasi, 18",
+  "district": "Mirobod",
+  "lat": 41.2979,
+  "lng": 69.2736,
+  "trust": 95
+ },
+ {
+  "id": "s10",
+  "name": "Olma Do'kon",
+  "kind": "minimarket",
+  "address": "Qoraqamish 2/4, 9-uy",
+  "district": "Olmazor",
+  "lat": 41.3526,
+  "lng": 69.2197,
+  "trust": 56
+ },
+ {
+  "id": "s11",
+  "name": "Doston Savdo",
+  "kind": "minimarket",
+  "address": "Sergeli 7-mavze, 14",
+  "district": "Sergeli",
+  "lat": 41.2271,
+  "lng": 69.2224,
+  "trust": 70
+ },
+ {
+  "id": "s12",
+  "name": "Yangi Bozor Mart",
+  "kind": "supermarket",
+  "address": "Bog'ishamol ko'chasi, 220",
+  "district": "Yunusobod",
+  "lat": 41.3672,
+  "lng": 69.2903,
+  "trust": 86
+ }
+]
