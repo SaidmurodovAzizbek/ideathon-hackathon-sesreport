@@ -225,3 +225,5 @@ __marimo__/
 # SesReport
 /bot/data/
 frontend/dist/
+/backend/data/
+!frontend/src/lib/

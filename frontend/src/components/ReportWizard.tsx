@@ -21,9 +21,7 @@ export interface WizardData {
 }
 
 type Props = {
-  /** tg — Telegram Web App: yuborilganda rasmlar bilan birga botga ketadi */
   mode?: 'web' | 'tg';
-  /** Telegram ichida bo'lsa — botga yuborish uchun */
   tg?: TgWebApp | null;
   initialStore?: string;
   onDone?: (d: WizardData, id: string) => void;
@@ -86,7 +84,7 @@ export default function ReportWizard({ mode = 'web', tg, initialStore, onDone }:
   };
 
   const submit = async () => {
-    // antispam: honeypot + juda tez to'ldirish + kunlik limit
+    // anti-spam: honeypot, minimum fill time, daily limit
     if (honeypot.current?.value) return setErr('Xatolik');
     if (Date.now() - startedAt.current < 4000) return setErr("Juda tez! Ma'lumotlarni tekshirib chiqing.");
     const key = newStore ? `new:${newStore.name.toLowerCase()}` : d.storeId;
@@ -98,7 +96,6 @@ export default function ReportWizard({ mode = 'web', tg, initialStore, onDone }:
     setErr('');
     try {
       if (mode === 'tg' && tg?.initData) {
-        // Telegram ichida: haqiqiy botga yuboriladi (adminlarga rasmlar bilan boradi)
         const r = await submitToBot(
           tg,
           {
@@ -117,7 +114,6 @@ export default function ReportWizard({ mode = 'web', tg, initialStore, onDone }:
         onDone?.(d, String(r.id));
         return;
       }
-      // Saytda (demo): brauzerdagi bazaga
       const storeId = newStore ? db.addStore(newStore) : d.storeId;
       const r = db.addReport({ ...d, storeId, product: d.product.trim(), author: d.author.trim() || 'Anonim', source: mode === 'tg' ? 'telegram' : 'web', photos: photos.length ? photos : undefined, ...here });
       db.logReport(key);
@@ -310,7 +306,6 @@ export default function ReportWizard({ mode = 'web', tg, initialStore, onDone }:
               setShots((p) => p.map((x, i) => (i === cam ? s : x)));
               setSkipPhotos(false);
               setErr('');
-              // birinchi rasmdan keyin avtomatik ikkinchisiga o'tish
               setCam(cam === 0 && !shots[1] ? 1 : null);
             }}
           />

@@ -51,3 +51,23 @@ cp .env.example .env        # BOT_TOKEN, ADMIN_IDS, WEBAPP_URL ni to'ldiring
 cp bot/.env.example bot/.env
 docker compose up -d --build   # sayt: http://localhost:8080
 ```
+
+## Backend (FastAPI) — not wired to the frontend yet
+
+```bash
+cd backend
+python3.12 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+cp .env.example .env            # set ADMIN_TOKEN
+.venv/bin/uvicorn app.main:create_app --factory --reload --port 8000
+.venv/bin/python -m pytest -q
+```
+
+Docs: http://localhost:8000/docs. SQLite by default; set `DATABASE_URL` for PostgreSQL. Demo data matches the frontend mock.
+
+| Endpoint | Access |
+|---|---|
+| `GET /api/stores?lat=&lng=&radiusKm=&grade=&q=`, `GET /api/stores/{id}` (+ `/reports`, `/promos`) | public |
+| `GET /api/reports?status=&storeId=`, `GET /api/reports/{id}`, `GET /api/promos` | public |
+| `POST /api/reports` (multipart: 2 photos, `storeId` or `newStore*`, optional Telegram `initData`) | public, rate-limited |
+| `/api/owner/*` — store, reports, reply, promos | `X-Owner-Token` |
+| `/api/admin/*` — queue, verify/reject, owner tokens, stats, reset-demo | `Authorization: Bearer ADMIN_TOKEN` |

@@ -15,11 +15,11 @@ class Settings:
     data_dir: Path = Path("data")
     web_host: str = "127.0.0.1"
     web_port: int = 8081
-    allow_no_photos: bool = False  # test rejimi: Web App rasmsiz shikoyat yubora oladi
+    allow_no_photos: bool = False
 
     @property
     def webapp_enabled(self) -> bool:
-        # Telegram Web App faqat HTTPS manzil bilan ishlaydi
+        # Telegram Web Apps require HTTPS
         return self.webapp_url.startswith("https://")
 
     def is_admin(self, user_id: int) -> bool:

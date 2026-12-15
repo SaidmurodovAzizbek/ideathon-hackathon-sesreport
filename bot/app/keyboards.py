@@ -15,7 +15,7 @@ from .geo import fmt_km, grade
 def main_menu(settings: Settings) -> ReplyKeyboardMarkup:
     rows = [[KeyboardButton(text=t.BTN_REPORT)]]
     if settings.webapp_enabled:
-        # Klaviatura tugmasidan ochilgan Web App `sendData` orqali botga ma'lumot qaytara oladi
+        # only keyboard-button Web Apps can use sendData
         rows.append([KeyboardButton(text=t.BTN_WEBAPP, web_app=WebAppInfo(url=f"{settings.webapp_url}/tg"))])
     rows.append([KeyboardButton(text=t.BTN_MY), KeyboardButton(text=t.BTN_HELP)])
     return ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True)

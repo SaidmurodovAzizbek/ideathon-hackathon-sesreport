@@ -11,7 +11,6 @@ import { Grade } from './bits';
 
 export type GeoState = { pos: [number, number] | null; acc: number | null; status: 'waiting' | 'live' | 'denied' | 'unsupported' };
 
-/** Jonli lokatsiya: watchPosition — foydalanuvchi yurganda ham yangilanib turadi */
 export function useLiveLocation(): GeoState {
   const [g, setG] = useState<GeoState>({ pos: null, acc: null, status: 'waiting' });
   useEffect(() => {
@@ -39,7 +38,7 @@ const newPin = L.divIcon({
 function Follow({ to, enabled }: { to: [number, number] | null; enabled: boolean }) {
   const map = useMap();
   useEffect(() => {
-    const t = setTimeout(() => map.invalidateSize(), 250); // animatsiyali konteynerda o'lcham to'g'rilansin
+    const t = setTimeout(() => map.invalidateSize(), 250); // fix size inside an animated container
     return () => clearTimeout(t);
   }, [map]);
   useEffect(() => {
@@ -77,7 +76,7 @@ export default function LocationPicker({ geo, stores, storeId, newStore, onStore
     [stores, origin, q],
   );
 
-  // yangi do'kon pini foydalanuvchi qo'lda surmaguncha jonli lokatsiyaga ergashadi
+  // the new-store pin follows live location until the user drags it
   useEffect(() => {
     if (newStore && geo.pos && !placedByUser.current) onNewStore({ ...newStore, lat: geo.pos[0], lng: geo.pos[1] });
     // eslint-disable-next-line react-hooks/exhaustive-deps

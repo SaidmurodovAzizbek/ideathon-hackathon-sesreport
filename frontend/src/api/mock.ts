@@ -1,13 +1,12 @@
 import type { Promo, Report, Store } from './types';
 
-// Do'kon nomlari to'qima (fictional) — demo uchun.
+// Fictional stores, demo only.
 const DAY = 86_400_000;
 const now = Date.now();
 const daysAgo = (d: number, h = 0) => new Date(now - d * DAY - h * 3_600_000).toISOString();
 const dateOnly = (d: number) => daysAgo(d).slice(0, 10);
 const hoursAhead = (h: number) => new Date(now + h * 3_600_000).toISOString();
 
-// Demo do'konlar Buxoro savdo majmuasi atrofida (markaz: lib/map.ts → CITY_CENTER)
 export const stores: Store[] = [
   { id: 's1', name: 'Bodom Market', kind: 'supermarket', address: "Mustaqillik ko'chasi, 12", district: 'Markaz', lat: 39.7702, lng: 64.4268, trust: 92, trend: 3, reportsTotal: 4, reportsVerified: 1, openHours: '08:00–23:00' },
   { id: 's2', name: 'Oila Savdo', kind: 'minimarket', address: "Muhammad Iqbol ko'chasi, 25", district: 'Markaz', lat: 39.7661, lng: 64.4302, trust: 47, trend: -12, reportsTotal: 19, reportsVerified: 11, openHours: '24/7' },

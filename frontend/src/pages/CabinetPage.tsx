@@ -43,7 +43,7 @@ function Cabinet() {
     try {
       localStorage.setItem('sesreport-owner-store', id);
     } catch {
-      /* */
+      /* storage unavailable */
     }
   };
 

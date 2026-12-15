@@ -15,7 +15,7 @@ async def test_storage_roundtrip(tmp_path):
     st = await db.add_store("Hamid aka", 39.77, 64.42, by=5)
     assert st["id"] == "u1" and st["custom"]
 
-    again = JsonStorage(path)  # qayta o'qish — ma'lumot saqlangan
+    again = JsonStorage(path)
     got = again.get(1001)
     assert got["status"] == "rejected" and got["reason"] == "Rasm aniq emas"
     assert again.pending() == []

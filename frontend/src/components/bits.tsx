@@ -2,7 +2,6 @@ import { animate, motion, useInView, useMotionValue, useTransform } from 'framer
 import { useEffect, useRef, type ReactNode } from 'react';
 import { gradeColor, gradeOf } from '../lib/util';
 
-/** Ekranga kirganda paydo bo'ladigan blok */
 export function Reveal({ children, delay = 0, y = 32, className }: { children: ReactNode; delay?: number; y?: number; className?: string }) {
   return (
     <motion.div
@@ -17,7 +16,6 @@ export function Reveal({ children, delay = 0, y = 32, className }: { children: R
   );
 }
 
-/** Ekranga kirganda 0 dan sanab chiqadigan raqam */
 export function Counter({ to, duration = 1.6, suffix = '' }: { to: number; duration?: number; suffix?: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const inView = useInView(ref, { once: true });
@@ -32,7 +30,6 @@ export function Counter({ to, duration = 1.6, suffix = '' }: { to: number; durat
   return <motion.span ref={ref}>{txt}</motion.span>;
 }
 
-/** Ishonch darajasi shtampi */
 export function Grade({ score, size }: { score: number; size?: 'sm' | 'lg' }) {
   const g = gradeOf(score);
   return (
@@ -46,7 +43,6 @@ export function Grade({ score, size }: { score: number; size?: 'sm' | 'lg' }) {
   );
 }
 
-/** Sahifa o'tish animatsiyasi */
 export function Page({ children }: { children: ReactNode }) {
   return (
     <motion.main
@@ -60,7 +56,7 @@ export function Page({ children }: { children: ReactNode }) {
   );
 }
 
-/** Psevdo-tasodifiy shtrix-kod (seed bo'yicha barqaror) */
+/** Pseudo-random barcode, stable per seed */
 export function Barcode({ seed = 7, bars = 34 }: { seed?: number; bars?: number }) {
   let x = seed;
   const widths = Array.from({ length: bars }, () => {

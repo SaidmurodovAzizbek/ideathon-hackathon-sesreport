@@ -1,4 +1,3 @@
-"""Do'konlar ro'yxati va masofa hisoblash (demo: JSON; keyin PostGIS)."""
 import json
 import math
 from functools import lru_cache
@@ -13,7 +12,6 @@ def load_stores() -> tuple[dict, ...]:
 
 
 def all_stores(extra=()) -> tuple[dict, ...]:
-    """Demo do'konlar + foydalanuvchilar qo'shgan yangi do'konlar."""
     return (*load_stores(), *extra)
 
 
@@ -33,7 +31,7 @@ def nearest(lat: float, lng: float, limit: int = 6, max_km: float = 5.0, stores=
     stores = load_stores() if stores is None else stores
     pairs = sorted(((s, haversine_km(lat, lng, s["lat"], s["lng"])) for s in stores), key=lambda p: p[1])
     close = [p for p in pairs if p[1] <= max_km]
-    # yaqinda hech narsa bo'lmasa ham eng yaqinlarini ko'rsatamiz (demo do'konlar Buxoroda)
+    # nothing in range: fall back to the closest stores
     return (close or pairs)[:limit]
 
 

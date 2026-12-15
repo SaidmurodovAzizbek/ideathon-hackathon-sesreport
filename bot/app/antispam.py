@@ -1,4 +1,3 @@
-"""Spamga qarshi himoya: tezlik cheklovi, kunlik limit, takroriy rasm."""
 import time
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -12,7 +11,7 @@ PER_USER_PER_DAY = 5
 
 
 def check_limits(reports: list[dict], user_id: int, store_id: str, now: float | None = None) -> str | None:
-    """Xato matnini qaytaradi yoki None (ruxsat)."""
+    """Return an error message, or None if allowed."""
     now = now or time.time()
     today = [r for r in reports if r["user_id"] == user_id and now - r["created_at"] < DAY and r["status"] != "rejected"]
     if sum(store_id in (r["store_id"], r.get("limit_key")) for r in today) >= PER_STORE_PER_DAY:
@@ -23,12 +22,11 @@ def check_limits(reports: list[dict], user_id: int, store_id: str, now: float | 
 
 
 def is_duplicate_photo(reports: list[dict], file_unique_id: str) -> bool:
-    """Bir xil rasm (Telegram file_unique_id yoki Web App rasmi sha256) boshqa shikoyatda ishlatilganmi."""
+    """Match by Telegram file_unique_id or Web App photo sha256."""
     return any(file_unique_id in r.get("photo_uids", []) or file_unique_id in r.get("photo_hashes", []) for r in reports)
 
 
 class ThrottlingMiddleware(BaseMiddleware):
-    """Foydalanuvchi `rate` soniyadan tez yozsa — xabar e'tiborsiz qoldiriladi."""
 
     def __init__(self, rate: float = 0.7, clock: Callable[[], float] = time.monotonic):
         self.rate = rate

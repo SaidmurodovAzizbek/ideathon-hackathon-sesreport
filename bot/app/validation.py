@@ -5,7 +5,7 @@ _DATE = re.compile(r"^\s*(\d{1,2})[./\-\s](\d{1,2})[./\-\s](\d{2,4})\s*$")
 
 
 def parse_expiry(text: str, today: date | None = None) -> date:
-    """'09.12.2026', '9/12/26', '2026-12-09' → date. Muddati o'tmagan bo'lsa ValueError."""
+    """Parse '09.12.2026', '9/12/26' or '2026-12-09'; raise ValueError unless already expired."""
     today = today or date.today()
     text = (text or "").strip()
     d: date | None = None
@@ -35,5 +35,4 @@ def clean_text(text: str | None, max_len: int = 120) -> str:
 
 
 def overdue_days(expired: date, today: date | None = None) -> int:
-    """Yuborish vaqtidagi (bugungi) sana bo'yicha muddat necha kun oldin tugagan."""
     return ((today or date.today()) - expired).days

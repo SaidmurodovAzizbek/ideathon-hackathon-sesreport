@@ -21,7 +21,7 @@ const stampText = (d: Date, c?: [number, number] | null) =>
   `SesReport · ${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}` +
   (c ? ` · ${c[0].toFixed(5)}, ${c[1].toFixed(5)}` : '');
 
-/** Kadrga vaqt va lokatsiya shtampini bosadi — rasm jonli olinganini ko'rsatadi */
+/** Stamp time and location on the frame as proof of a live shot */
 function drawStamped(src: CanvasImageSource, w: number, h: number, coords?: [number, number] | null): Shot {
   const max = 1280;
   const k = Math.min(1, max / Math.max(w, h));
@@ -41,11 +41,7 @@ function drawStamped(src: CanvasImageSource, w: number, h: number, coords?: [num
   return { dataUrl: c.toDataURL('image/jpeg', 0.8), takenAt: now.toISOString() };
 }
 
-/**
- * Jonli kamera: getUserMedia orqali video oqim va "shutter" tugmasi.
- * Galereyadan tanlash yo'q. Kamera API ishlamasa — telefonning kamera ilovasini
- * to'g'ridan-to'g'ri ochadigan `capture` input (galereya ko'rsatilmaydi).
- */
+/** Live camera only; falls back to the native camera via a `capture` input, never the gallery. */
 export default function CameraCapture({ label, hint, coords, onCapture, onClose }: Props) {
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
@@ -80,7 +76,6 @@ export default function CameraCapture({ label, hint, coords, onCapture, onClose 
     };
   }, [facing]);
 
-  // ESC — yopish
   useEffect(() => {
     const h = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', h);

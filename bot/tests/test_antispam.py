@@ -57,10 +57,10 @@ async def test_throttling_drops_fast_messages():
         calls.append(event)
         return "ok"
 
-    event = SimpleNamespace(from_user=SimpleNamespace(id=7))  # Message emas — ogohlantirish yuborilmaydi
+    event = SimpleNamespace(from_user=SimpleNamespace(id=7))
     assert await mw(handler, event, {}) == "ok"
     clock.t += 0.2
-    assert await mw(handler, event, {}) is None  # juda tez
+    assert await mw(handler, event, {}) is None  # too fast
     clock.t += 1.5
     assert await mw(handler, event, {}) == "ok"
     assert len(calls) == 2

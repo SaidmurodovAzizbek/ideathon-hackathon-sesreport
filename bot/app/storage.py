@@ -1,4 +1,3 @@
-"""Demo saqlash: JSON fayl. Keyin FastAPI + PostgreSQL ga almashtiriladi (interfeys o'zgarmaydi)."""
 import asyncio
 import json
 import os
@@ -22,7 +21,7 @@ class JsonStorage:
     def _flush(self) -> None:
         tmp = self.path.with_suffix(".tmp")
         tmp.write_text(json.dumps(self._data, ensure_ascii=False, indent=1), encoding="utf-8")
-        os.replace(tmp, self.path)  # atomik yozish
+        os.replace(tmp, self.path)
 
     @property
     def reports(self) -> list[dict]:
@@ -30,7 +29,6 @@ class JsonStorage:
 
     @property
     def stores(self) -> list[dict]:
-        """Foydalanuvchilar jonli lokatsiya bilan qo'shgan do'konlar."""
         return self._data.setdefault("stores", [])
 
     async def add_store(self, name: str, lat: float, lng: float, address: str = "", kind: str = "minimarket", by: int | None = None) -> dict:

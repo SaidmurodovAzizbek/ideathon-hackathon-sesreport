@@ -1,9 +1,4 @@
-"""Bot ichidagi kichik HTTP server: Telegram Web App rasmli shikoyatni shu yerga yuboradi.
-
-`sendData` 4096 baytdan oshmaydi — rasm sig'maydi. Shuning uchun Web App FormData bilan
-POST qiladi, foydalanuvchi esa Telegram imzolagan `initData` orqali tekshiriladi.
-Lokal: Vite `/api` → 127.0.0.1:8081 proksi; prod: nginx `/api` → bot:8081.
-"""
+"""HTTP endpoint for Web App reports with photos (sendData is capped at 4096 bytes)."""
 import hashlib
 import json
 import logging
@@ -31,13 +26,13 @@ log = logging.getLogger(__name__)
 
 MAX_PHOTO = 8 * 1024 * 1024
 INIT_DATA_TTL = 24 * 3600
-PHOTO_MAX_AGE = 15 * 60  # rasm "jonli" — oxirgi 15 daqiqada olingan bo'lsin
+PHOTO_MAX_AGE = 15 * 60  # photos must be taken within the last 15 minutes
 
 BOT, DB, SETTINGS = web.AppKey("bot", Bot), web.AppKey("db", JsonStorage), web.AppKey("settings", Settings)
 
 
 def verify_init_data(token: str, init_data: str, now: float | None = None) -> WebAppInitData:
-    """Telegram imzosini va eskirmaganini tekshiradi. Xato bo'lsa ValueError."""
+    """Check the Telegram signature and freshness; raise ValueError otherwise."""
     try:
         wa = safe_parse_webapp_init_data(token, init_data)
     except ValueError as e:
@@ -100,7 +95,7 @@ async def report(request: web.Request) -> web.Response:
     if e := check_limits(db.reports, user.id, limit_key):
         return err(e, 429)
 
-    # rasmlarni foydalanuvchining o'ziga yuboramiz — Telegram file_id olinadi (adminlarga qayta yuklamasdan)
+    # echo photos to the user to get Telegram file_ids for admins
     store_name = data["new_store"]["name"] if "new_store" in data else find_store(data["store_id"], db.stores)["name"]
     caption = f"🧾 Web App orqali: <b>{escape(data['product'])}</b> — {escape(store_name)}"
     msgs = []
@@ -146,7 +141,6 @@ async def report(request: web.Request) -> web.Response:
 
 
 async def stores(request: web.Request) -> web.Response:
-    """Foydalanuvchilar qo'shgan do'konlar (Web App xaritasi uchun)."""
     db = request.app[DB]
     keys = ("id", "name", "kind", "address", "district", "lat", "lng", "trust", "custom")
     out = [

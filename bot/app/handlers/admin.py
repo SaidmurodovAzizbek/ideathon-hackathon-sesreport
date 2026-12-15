@@ -1,4 +1,3 @@
-"""Moderatsiya: adminlarga yangi xabar keladi, ular tasdiqlaydi yoki rad etadi."""
 import logging
 from html import escape
 
@@ -63,7 +62,7 @@ async def notify_admins(bot: Bot, settings: Settings, r: dict, extra=()) -> None
     for admin_id in settings.admin_ids:
         try:
             await send_card(bot, admin_id, r, extra)
-        except TelegramAPIError as e:  # admin botni bloklagan bo'lishi mumkin
+        except TelegramAPIError as e:  # the admin may have blocked the bot
             log.warning("Admin %s ga yuborilmadi: %s", admin_id, e)
 
 

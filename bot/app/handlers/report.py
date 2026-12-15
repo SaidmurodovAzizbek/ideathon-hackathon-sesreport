@@ -77,7 +77,7 @@ async def new_store_name(message: Message, state: FSMContext, db: JsonStorage) -
     if err := check_limits(db.reports, message.from_user.id, key):
         await message.answer(f"⚠️ {err}")
         return
-    # do'kon faqat xabar yuborilganda yaratiladi (yarim yo'lda tashlab ketilsa — keraksiz yozuv qolmaydi)
+    # create the store only on submit so abandoned flows leave nothing behind
     await state.update_data(new_store={"name": name, "lat": data["lat"], "lng": data["lng"], "address": "", "kind": "minimarket"}, store_id=key)
     await state.set_state(ReportFlow.photo_product)
     await message.answer(f"🏪 <b>{escape(name)}</b> — yangi do'kon sifatida joylashuvingizda belgilandi 📍")
@@ -131,7 +131,7 @@ async def photo_date(message: Message, state: FSMContext, db: JsonStorage) -> No
     if not await _take_photo(message, state, db):
         return
     data = await state.get_data()
-    if data.get("product") and data.get("expired_on"):  # Web App'dan kelgan — ma'lumot tayyor
+    if data.get("product") and data.get("expired_on"):  # prefilled by the Web App
         await _ask_confirm(message, state, db)
     else:
         await state.set_state(ReportFlow.product)

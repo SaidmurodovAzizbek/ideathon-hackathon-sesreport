@@ -2,7 +2,6 @@ import { motion } from 'framer-motion';
 import { useState, type ReactNode } from 'react';
 import { Page } from './bits';
 
-/** Demo kirish: haqiqiy autentifikatsiya backend bilan (Telegram login) qo'shiladi */
 export default function DemoGate({ role, title, text, children }: { role: string; title: string; text: string; children: ReactNode }) {
   const key = `sesreport-role-${role}`;
   const [ok, setOk] = useState(() => {
@@ -26,7 +25,7 @@ export default function DemoGate({ role, title, text, children }: { role: string
               try {
                 sessionStorage.setItem(key, '1');
               } catch {
-                /* private rejim */
+                /* private mode */
               }
               setOk(true);
             }}

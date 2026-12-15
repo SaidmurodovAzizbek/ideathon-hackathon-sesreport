@@ -1,4 +1,3 @@
-"""Ishga tushirish: `python -m app.main` (bot/ papkasidan)."""
 import asyncio
 import logging
 
@@ -20,7 +19,7 @@ def build_dispatcher() -> Dispatcher:
     throttle = ThrottlingMiddleware(rate=0.7)
     dp.message.middleware(throttle)
     dp.callback_query.middleware(throttle)
-    # tartib muhim: admin buyruqlari va Web App ma'lumoti umumiy handlerlardan oldin
+    # order matters: admin and Web App routers before generic ones
     dp.include_routers(admin.router, webapp.router, common.router, report.router)
     return dp
 
@@ -41,7 +40,7 @@ async def main() -> None:
     )
     dp = build_dispatcher()
     logging.info("Bot ishga tushdi. Web App: %s, adminlar: %d", settings.webapp_url or "—", len(settings.admin_ids))
-    runner = await start_web(bot, db, settings)  # Web App rasmli shikoyatlar uchun
+    runner = await start_web(bot, db, settings)
     try:
         await dp.start_polling(bot, db=db, settings=settings)
     finally:

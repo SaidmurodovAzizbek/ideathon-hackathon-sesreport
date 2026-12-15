@@ -1,6 +1,4 @@
-// Demo "ma'lumotlar bazasi": backend yo'q, holat brauzerda (localStorage) saqlanadi.
-// Admin tasdiqlashi, do'kon javobi, yangi aksiya — hammasi darhol barcha sahifalarda ko'rinadi.
-// Backend tayyor bo'lgach shu funksiyalar FastAPI ga so'rov yuboradi.
+// Demo data store in localStorage, to be replaced by the API in backend/.
 import { useSyncExternalStore } from 'react';
 import { promos as seedPromos, reports as seedReports, stores as seedStores } from './mock';
 import type { Promo, Report, ReportStatus, Store } from './types';
@@ -11,7 +9,7 @@ export interface State {
   promos: Promo[];
 }
 
-// Versiyani oshirish barcha brauzerlarda demo ma'lumotlarni boshlang'ich holatga qaytaradi
+// bump to reset demo data in every browser
 const KEY = 'sesreport-demo-v3';
 const LOG_KEY = 'sesreport-report-log-v3';
 
@@ -21,11 +19,10 @@ export const seed = (): State => ({
   promos: structuredClone(seedPromos),
 });
 
-// ───────────── sof funksiyalar (testlanadi) ─────────────
 
 const clamp = (n: number, a = 0, b = 100) => Math.max(a, Math.min(b, n));
 
-/** Tasdiqlangan shikoyat uchun jarima: muddat qancha ko'p o'tgan bo'lsa — shuncha og'ir (5…15) */
+/** Penalty for a verified report: 5..15, growing with overdue days */
 export const penaltyFor = (overdueDays: number) => clamp(5 + Math.floor(Math.max(0, overdueDays) / 7), 5, 15);
 export const PROMO_BONUS = 2;
 export const REPLY_BONUS = 1;
@@ -46,7 +43,6 @@ export function setStatus(s: State, reportId: string, status: ReportStatus, reas
     ...s,
     reports: s.reports.map((x) => (x.id === reportId ? { ...x, status, rejectReason: status === 'rejected' ? reason : undefined } : x)),
   };
-  // ishonch balini qayta hisoblash
   if (status === 'verified')
     next = patchStore(next, r.storeId, (st) => ({ trust: clamp(st.trust - pen), trend: st.trend - pen, reportsVerified: st.reportsVerified + 1 }));
   if (r.status === 'verified')
@@ -79,7 +75,6 @@ export interface NewStore {
   kind: Store['kind'];
 }
 
-/** Ro'yxatda yo'q do'kon — foydalanuvchi jonli lokatsiya bilan qo'shadi (moderator keyin tasdiqlaydi) */
 export function addStore(s: State, d: NewStore, now = new Date()): [State, string] {
   const name = d.name.trim();
   if (name.length < 2) throw new Error("Do'kon nomini yozing");
@@ -92,7 +87,6 @@ export function addStore(s: State, d: NewStore, now = new Date()): [State, strin
   return [{ ...s, stores: [...s.stores, store] }, id];
 }
 
-/** Botda qo'shilgan do'konlarni (Web App uchun) qo'shish — mavjudlari o'zgarmaydi */
 export function mergeStores(s: State, extra: Store[]): State {
   const known = new Set(s.stores.map((x) => x.id));
   const fresh = extra.filter((x) => !known.has(x.id));
@@ -117,10 +111,9 @@ export function removePromo(s: State, id: string): State {
   return { ...s, promos: s.promos.filter((p) => p.id !== id) };
 }
 
-// ───────────── antispam (sayt formasi uchun) ─────────────
 
 export const DAILY_LIMIT = 5;
-/** Bir foydalanuvchi: bir do'konga kuniga 1 ta, jami kuniga DAILY_LIMIT ta shikoyat */
+/** Per user: one report per store and DAILY_LIMIT reports per day */
 export function canReport(log: { storeId: string; at: number }[], storeId: string, now = Date.now()): { ok: true } | { ok: false; reason: string } {
   const today = log.filter((l) => now - l.at < 86_400_000);
   if (today.some((l) => l.storeId === storeId)) return { ok: false, reason: "Bu do'kon haqida bugun xabar bergansiz. Ertaga qayta urinib ko'ring." };
@@ -128,7 +121,6 @@ export function canReport(log: { storeId: string; at: number }[], storeId: strin
   return { ok: true };
 }
 
-// ───────────── reaktiv ombor ─────────────
 
 const safe = <T,>(fn: () => T, fallback: T): T => {
   try {
@@ -138,7 +130,7 @@ const safe = <T,>(fn: () => T, fallback: T): T => {
   }
 };
 
-// eski versiyalardagi test ma'lumotlarini tozalash
+// drop data from older versions
 safe(() => ['sesreport-demo-v1', 'sesreport-demo-v2', 'sesreport-report-log'].forEach((k) => localStorage.removeItem(k)), undefined);
 
 let state: State = safe(() => {
@@ -188,7 +180,7 @@ export const db = {
     safe(() => localStorage.setItem(LOG_KEY, JSON.stringify([...db.reportLog(), { storeId, at: Date.now() }])), undefined),
 };
 
-// boshqa tabda o'zgarsa ham yangilansin
+// sync across tabs
 if (typeof window !== 'undefined')
   window.addEventListener('storage', (e) => {
     if (e.key === KEY && e.newValue) {

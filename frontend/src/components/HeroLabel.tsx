@@ -16,7 +16,6 @@ export default function HeroLabel() {
   }, []);
   const it = items[i];
 
-  // sichqonchaga qarab 3D egilish
   const mx = useMotionValue(0);
   const my = useMotionValue(0);
   const rx = useSpring(useTransform(my, [-0.5, 0.5], [8, -8]), { stiffness: 150, damping: 15 });
@@ -37,7 +36,6 @@ export default function HeroLabel() {
       transition={{ duration: 0.9, delay: 0.3, ease: [0.2, 0.8, 0.2, 1] }}
     >
       <motion.div style={{ rotateX: rx, rotateY: ry, position: 'absolute', inset: 0, transformStyle: 'preserve-3d' }}>
-        {/* orqadagi "keyingi" etiketka */}
         <div className="label" style={{ rotate: '5deg', translate: '14px 10px', background: 'var(--paper-2)' }} />
         <AnimatePresence mode="popLayout">
           <motion.div

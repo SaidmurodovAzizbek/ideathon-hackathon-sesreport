@@ -1,5 +1,3 @@
-// Ma'lumot qatlami. Hozir — brauzerdagi demo baza (db.ts). 2-bosqichda FastAPI ga ulanadi,
-// komponentlar esa `useDB` / `db.*` orqali ishlashda davom etadi.
 export * from './types';
 export { db, useDB, canReport } from './db';
 import { useDB } from './db';

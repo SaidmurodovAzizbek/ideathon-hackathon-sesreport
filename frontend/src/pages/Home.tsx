@@ -29,7 +29,6 @@ export default function Home() {
 
   return (
     <Page>
-      {/* ───── HERO ───── */}
       <section className="hero">
         <div className="wrap hero__grid">
           <div>
@@ -71,7 +70,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ───── STATISTIKA ───── */}
       <section className="wrap" style={{ marginTop: -24 }}>
         <Reveal>
           <div className="stats">
@@ -83,7 +81,6 @@ export default function Home() {
         </Reveal>
       </section>
 
-      {/* ───── QANDAY ISHLAYDI ───── */}
       <section className="section section--ink" style={{ marginTop: 'clamp(64px, 9vw, 120px)', overflow: 'hidden' }} ref={stepsRef}>
         <div className="wrap">
           <div className="section__head">
@@ -107,7 +104,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ───── ISHONCH DARAJASI ───── */}
       <section className="section">
         <div className="wrap">
           <div className="section__head">
@@ -172,7 +168,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ───── SO'NGGI SHIKOYATLAR ───── */}
       <section className="section" style={{ paddingTop: 0 }}>
         <div className="wrap">
           <div className="section__head">
@@ -185,7 +180,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ───── AKSIYALAR ───── */}
       <section className="section" style={{ background: 'var(--paper-2)', borderTop: 'var(--bw) solid var(--ink)', borderBottom: 'var(--bw) solid var(--ink)' }}>
         <div className="wrap">
           <div className="section__head">
@@ -204,7 +198,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ───── TELEGRAM ───── */}
       <section className="section section--ink">
         <div className="wrap tg">
           <div>

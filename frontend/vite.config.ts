@@ -5,9 +5,9 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react()],
   server: {
-    // Telegram Web App sinovi uchun HTTPS tunnel domenlariga ruxsat
+    // HTTPS tunnels for Telegram Web App testing
     allowedHosts: ['.trycloudflare.com', '.ngrok-free.app', '.ngrok.app'],
-    // Web App → bot ichidagi HTTP server (rasmli shikoyatlar)
+    // Web App reports → bot HTTP server
     proxy: { '/api': 'http://127.0.0.1:8081' },
   },
 })

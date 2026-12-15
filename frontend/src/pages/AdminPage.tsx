@@ -33,7 +33,7 @@ function Admin() {
     }, 650);
   };
 
-  // klaviatura: A — tasdiqlash, R — rad etish (birinchi kutilayotgan)
+  // keys: A = verify, R = reject (first pending)
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if (tab !== 'pending' || flash || (e.target as HTMLElement).closest('input,textarea,select')) return;

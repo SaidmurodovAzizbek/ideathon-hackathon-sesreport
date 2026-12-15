@@ -9,11 +9,11 @@ export interface Store {
   lat: number;
   lng: number;
   trust: number; // 0..100
-  trend: number; // so'nggi 30 kundagi o'zgarish
+  trend: number; // change over the last 30 days
   reportsTotal: number;
   reportsVerified: number;
   openHours: string;
-  custom?: boolean; // foydalanuvchi qo'shgan, hali tasdiqlanmagan do'kon
+  custom?: boolean; // added by a user, not verified yet
 }
 
 export type ReportStatus = 'pending' | 'verified' | 'rejected';
@@ -29,11 +29,11 @@ export interface Report {
   source: 'telegram' | 'web';
   note: string;
   author: string;
-  photoTone: string; // rasm o'rniga placeholder rangi
-  photos?: string[]; // data URL (demo) — [mahsulot, muddat]
-  reply?: { text: string; at: string }; // do'kon javobi
+  photoTone: string; // placeholder colour when there is no photo
+  photos?: string[]; // [product, expiry label]
+  reply?: { text: string; at: string };
   rejectReason?: string;
-  lat?: number; // xabar yuborilgan joy (jonli lokatsiya)
+  lat?: number;
   lng?: number;
 }
 

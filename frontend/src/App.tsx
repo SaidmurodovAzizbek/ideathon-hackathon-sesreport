@@ -31,7 +31,7 @@ export default function App() {
     window.scrollTo(0, 0);
   }, [location.pathname]);
 
-  // Telegram Web App — sayt "qobig'i"siz alohida ilova
+  // Telegram Web App renders without the site chrome
   if (location.pathname.startsWith('/tg')) return <TgPage />;
 
   return (

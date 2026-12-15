@@ -1,4 +1,3 @@
-"""Web App → bot HTTP endpoint: imzo, rasmlar, limitlar."""
 import hashlib
 import hmac
 import io

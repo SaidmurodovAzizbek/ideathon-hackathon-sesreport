@@ -1,5 +1,4 @@
-"""Telegram Web App (`/tg`) ma'lumotini tekshirish. Asosiy yo'l — HTTP endpoint (app/web.py),
-`sendData` esa eski/zaxira yo'l sifatida qoldirilgan."""
+"""Web App payload parsing. Reports with photos go through app/web.py; sendData is a fallback."""
 import json
 from html import escape
 
@@ -29,8 +28,7 @@ def _coord(v, lo: float, hi: float) -> float | None:
 
 
 def parse_payload(raw: str | dict, extra_stores=()) -> dict:
-    """Web App ma'lumotini tekshiradi. Xato bo'lsa ValueError.
-    Natija: store_id YOKI new_store {name, lat, lng, address, kind} + mahsulot ma'lumoti."""
+    """Return store_id or new_store plus product fields; raise ValueError on bad input."""
     if isinstance(raw, str):
         try:
             p = json.loads(raw)
@@ -80,7 +78,7 @@ def parse_payload(raw: str | dict, extra_stores=()) -> dict:
 
 @router.message(F.web_app_data)
 async def from_webapp(message: Message, state: FSMContext, db: JsonStorage) -> None:
-    """Zaxira: sendData orqali kelgan ma'lumot (rasmsiz) — bot rasmlarni chatda so'raydi."""
+    """sendData fallback: no photos, so the bot asks for them in chat."""
     try:
         data = parse_payload(message.web_app_data.data, db.stores)
     except ValueError as e:

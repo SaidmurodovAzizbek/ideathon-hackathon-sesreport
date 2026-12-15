@@ -124,7 +124,6 @@ export function PromoCard({ p, i = 0, onRemove }: { p: Promo; i?: number; onRemo
   );
 }
 
-/** Yarim aylana ishonch o'lchagichi */
 export function TrustGauge({ score }: { score: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { once: true });

@@ -2,20 +2,20 @@ from app.geo import find_store, fmt_km, grade, haversine_km, load_stores, neares
 
 
 def test_haversine_known_distance():
-    # Toshkent (Amir Temur xiyoboni) → Samarqand (Registon) ≈ 266 km
+    # Tashkent → Samarkand ≈ 266 km
     km = haversine_km(41.3111, 69.2797, 39.6547, 66.9758)
     assert 260 < km < 272
 
 
 def test_nearest_sorted_and_limited():
-    pairs = nearest(39.7661, 64.4302, limit=3)  # Buxoro, Oila Savdo yonida
+    pairs = nearest(39.7661, 64.4302, limit=3)  # next to Oila Savdo, Bukhara
     assert len(pairs) == 3
     assert pairs[0][0]["id"] == "s2"
     assert [p[1] for p in pairs] == sorted(p[1] for p in pairs)
 
 
 def test_nearest_falls_back_when_far_away():
-    pairs = nearest(41.31, 69.28, limit=2, max_km=1)  # Toshkent — yaqinda demo do'kon yo'q
+    pairs = nearest(41.31, 69.28, limit=2, max_km=1)  # Tashkent: no demo stores nearby
     assert len(pairs) == 2
 
 

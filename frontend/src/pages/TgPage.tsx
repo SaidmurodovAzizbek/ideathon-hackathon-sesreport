@@ -30,7 +30,7 @@ export default function TgPage() {
       setTg(w);
     });
     navigator.geolocation?.getCurrentPosition((p) => setMe([p.coords.latitude, p.coords.longitude]), () => {}, { timeout: 6000 });
-    // botda foydalanuvchilar qo'shgan yangi do'konlar
+    // stores users added through the bot
     fetch('/api/stores')
       .then((r) => (r.ok ? r.json() : []))
       .then((l: Store[]) => Array.isArray(l) && db.mergeStores(l))
