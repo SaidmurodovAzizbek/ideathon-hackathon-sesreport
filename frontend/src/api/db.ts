@@ -11,7 +11,9 @@ export interface State {
   promos: Promo[];
 }
 
-const KEY = 'sesreport-demo-v2'; // v2: Buxoro do'konlari
+// Versiyani oshirish barcha brauzerlarda demo ma'lumotlarni boshlang'ich holatga qaytaradi
+const KEY = 'sesreport-demo-v3';
+const LOG_KEY = 'sesreport-report-log-v3';
 
 export const seed = (): State => ({
   stores: structuredClone(seedStores),
@@ -136,6 +138,9 @@ const safe = <T,>(fn: () => T, fallback: T): T => {
   }
 };
 
+// eski versiyalardagi test ma'lumotlarini tozalash
+safe(() => ['sesreport-demo-v1', 'sesreport-demo-v2', 'sesreport-report-log'].forEach((k) => localStorage.removeItem(k)), undefined);
+
 let state: State = safe(() => {
   const raw = localStorage.getItem(KEY);
   return raw ? (JSON.parse(raw) as State) : seed();
@@ -175,12 +180,12 @@ export const db = {
     if (next !== state) commit(next);
   },
   reset: () => {
-    safe(() => localStorage.removeItem('sesreport-report-log'), undefined);
+    safe(() => localStorage.removeItem(LOG_KEY), undefined);
     commit(seed());
   },
-  reportLog: (): { storeId: string; at: number }[] => safe(() => JSON.parse(localStorage.getItem('sesreport-report-log') || '[]'), []),
+  reportLog: (): { storeId: string; at: number }[] => safe(() => JSON.parse(localStorage.getItem(LOG_KEY) || '[]'), []),
   logReport: (storeId: string) =>
-    safe(() => localStorage.setItem('sesreport-report-log', JSON.stringify([...db.reportLog(), { storeId, at: Date.now() }])), undefined),
+    safe(() => localStorage.setItem(LOG_KEY, JSON.stringify([...db.reportLog(), { storeId, at: Date.now() }])), undefined),
 };
 
 // boshqa tabda o'zgarsa ham yangilansin
