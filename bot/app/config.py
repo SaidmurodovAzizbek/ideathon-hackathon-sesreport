@@ -15,6 +15,7 @@ class Settings:
     data_dir: Path = Path("data")
     web_host: str = "127.0.0.1"
     web_port: int = 8081
+    allow_no_photos: bool = False  # test rejimi: Web App rasmsiz shikoyat yubora oladi
 
     @property
     def webapp_enabled(self) -> bool:
@@ -37,4 +38,5 @@ def load_settings() -> Settings:
         data_dir=Path(os.getenv("DATA_DIR", "data")),
         web_host=os.getenv("WEB_HOST", "127.0.0.1"),
         web_port=int(os.getenv("WEB_PORT", "8081")),
+        allow_no_photos=os.getenv("ALLOW_NO_PHOTOS", "0") == "1",
     )

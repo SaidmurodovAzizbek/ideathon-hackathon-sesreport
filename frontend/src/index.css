@@ -574,3 +574,6 @@ kbd { font-family: var(--f-mono); font-size: 11px; padding: 1px 6px; border: 1.5
 .overdue-box--ok { background: var(--fresh-soft); }
 .overdue-box--ok b { color: var(--fresh); }
 .overdue-box--empty { background: var(--paper); font-size: 12px; color: var(--ink-2); border-style: dashed; }
+.skip-photos { margin-top: 14px; width: 100%; padding: 10px 14px; border: var(--bw) dashed var(--ink-3); border-radius: 12px; background: transparent; font-weight: 600; display: flex; justify-content: center; align-items: center; gap: 10px; color: var(--ink-2); transition: border-color .15s, color .15s; }
+.skip-photos:hover { border-color: var(--ink); color: var(--ink); }
+.skip-photos .mono { font-size: 10px; padding: 2px 6px; border-radius: 5px; background: var(--mustard); color: var(--ink); }

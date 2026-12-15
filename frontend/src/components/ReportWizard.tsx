@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useRef, useState } from 'react';
 import { canReport, db, useDB } from '../api';
 import type { NewStore } from '../api/db';
+import { ALLOW_SKIP_PHOTOS } from '../lib/config';
 import { submitToBot, type TgWebApp } from '../lib/telegram';
 import { fmtDate, localIso, overdueDays } from '../lib/util';
 import { Icon } from './bits';
@@ -44,6 +45,7 @@ export default function ReportWizard({ mode = 'web', tg, initialStore, onDone }:
   const [newStore, setNewStore] = useState<NewStore | null>(null);
   const [shots, setShots] = useState<(Shot | null)[]>([null, null]);
   const [cam, setCam] = useState<number | null>(null);
+  const [skipPhotos, setSkipPhotos] = useState(false);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ id: string; viaBot: boolean } | null>(null);
@@ -67,7 +69,7 @@ export default function ReportWizard({ mode = 'web', tg, initialStore, onDone }:
         if (newStore.name.trim().length < 2) return "Yangi do'kon nomini yozing";
       } else if (!d.storeId) return "Do'konni tanlang yoki yangisini qo'shing";
     }
-    if (name === 'Rasmlar' && shots.some((p) => !p)) return 'Ikkala rasm ham kerak: mahsulot va yaroqlilik muddati';
+    if (name === 'Rasmlar' && !skipPhotos && shots.some((p) => !p)) return 'Ikkala rasm ham kerak: mahsulot va yaroqlilik muddati';
     if (name === 'Mahsulot') {
       if (d.product.trim().length < 2) return 'Mahsulot nomini yozing';
       if (!d.expiredOn) return 'Yaroqlilik muddatini kiriting';
@@ -90,7 +92,7 @@ export default function ReportWizard({ mode = 'web', tg, initialStore, onDone }:
     const key = newStore ? `new:${newStore.name.toLowerCase()}` : d.storeId;
     const chk = canReport(db.reportLog(), key);
     if (!chk.ok) return setErr(chk.reason);
-    const photos = shots.map((s) => s!.dataUrl);
+    const photos = skipPhotos ? [] : shots.map((s) => s!.dataUrl);
     const here = geo.pos ? { lat: geo.pos[0], lng: geo.pos[1] } : {};
     setBusy(true);
     setErr('');
@@ -106,7 +108,7 @@ export default function ReportWizard({ mode = 'web', tg, initialStore, onDone }:
             expiredOn: d.expiredOn,
             note: d.note.trim(),
             ...here,
-            photosTakenAt: shots.map((s) => s!.takenAt),
+            photosTakenAt: skipPhotos ? [] : shots.map((s) => s!.takenAt),
           },
           photos,
         );
@@ -117,7 +119,7 @@ export default function ReportWizard({ mode = 'web', tg, initialStore, onDone }:
       }
       // Saytda (demo): brauzerdagi bazaga
       const storeId = newStore ? db.addStore(newStore) : d.storeId;
-      const r = db.addReport({ ...d, storeId, product: d.product.trim(), author: d.author.trim() || 'Anonim', source: mode === 'tg' ? 'telegram' : 'web', photos, ...here });
+      const r = db.addReport({ ...d, storeId, product: d.product.trim(), author: d.author.trim() || 'Anonim', source: mode === 'tg' ? 'telegram' : 'web', photos: photos.length ? photos : undefined, ...here });
       db.logReport(key);
       setDone({ id: r.id, viaBot: false });
       onDone?.(d, r.id);
@@ -206,6 +208,18 @@ export default function ReportWizard({ mode = 'web', tg, initialStore, onDone }:
                     </button>
                   ))}
                 </div>
+                {ALLOW_SKIP_PHOTOS && (
+                  <button
+                    type="button"
+                    className="skip-photos"
+                    onClick={() => {
+                      setSkipPhotos(true);
+                      go(step + 1);
+                    }}
+                  >
+                    ⏭ Rasmsiz davom etish <span className="mono">TEST REJIMI</span>
+                  </button>
+                )}
               </>
             )}
 
@@ -254,7 +268,11 @@ export default function ReportWizard({ mode = 'web', tg, initialStore, onDone }:
                 <Row k="Yuborish vaqti" v="hozir (avtomatik)" />
                 <Row k="Sizning joyingiz" v={geo.pos ? `${geo.pos[0].toFixed(4)}, ${geo.pos[1].toFixed(4)}` : "aniqlanmadi"} />
                 {d.note && <Row k="Izoh" v={d.note} />}
-                <div className="receipt__photos">{shots.map((p, i) => p && <img key={i} src={p.dataUrl} alt="" />)}</div>
+                {skipPhotos ? (
+                  <Row k="Rasmlar" v="o'tkazib yuborildi (test)" />
+                ) : (
+                  <div className="receipt__photos">{shots.map((p, i) => p && <img key={i} src={p.dataUrl} alt="" />)}</div>
+                )}
                 <div className="receipt__foot mono">* yolg'on xabar uchun hisob bloklanadi</div>
               </div>
             )}
@@ -290,6 +308,7 @@ export default function ReportWizard({ mode = 'web', tg, initialStore, onDone }:
             onClose={() => setCam(null)}
             onCapture={(s) => {
               setShots((p) => p.map((x, i) => (i === cam ? s : x)));
+              setSkipPhotos(false);
               setErr('');
               // birinchi rasmdan keyin avtomatik ikkinchisiga o'tish
               setCam(cam === 0 && !shots[1] ? 1 : null);

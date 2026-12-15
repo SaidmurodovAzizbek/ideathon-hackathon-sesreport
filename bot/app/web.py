@@ -81,7 +81,10 @@ async def report(request: web.Request) -> web.Response:
         return err(str(e))
 
     photos: list[bytes] = []
-    for k in ("photo0", "photo1"):
+    no_photos = not any(isinstance(form.get(k), web.FileField) for k in ("photo0", "photo1"))
+    if no_photos and not settings.allow_no_photos:
+        return err("Ikkala rasm ham kerak")
+    for k in () if no_photos else ("photo0", "photo1"):
         f = form.get(k)
         if not isinstance(f, web.FileField) or not (f.content_type or "").startswith("image/"):
             return err("Ikkala rasm ham kerak")
@@ -90,7 +93,7 @@ async def report(request: web.Request) -> web.Response:
             return err("Rasm hajmi juda katta")
         photos.append(b)
     hashes = [hashlib.sha256(b).hexdigest() for b in photos]
-    if hashes[0] == hashes[1] or any(is_duplicate_photo(db.reports, h) for h in hashes):
+    if photos and (hashes[0] == hashes[1] or any(is_duplicate_photo(db.reports, h) for h in hashes)):
         return err(t.DUP_PHOTO)
 
     limit_key = f"new:{data['new_store']['name'].lower()}" if "new_store" in data else data["store_id"]
@@ -100,11 +103,15 @@ async def report(request: web.Request) -> web.Response:
     # rasmlarni foydalanuvchining o'ziga yuboramiz — Telegram file_id olinadi (adminlarga qayta yuklamasdan)
     store_name = data["new_store"]["name"] if "new_store" in data else find_store(data["store_id"], db.stores)["name"]
     caption = f"🧾 Web App orqali: <b>{escape(data['product'])}</b> — {escape(store_name)}"
+    msgs = []
     try:
-        msgs = await bot.send_media_group(
-            user.id,
-            [InputMediaPhoto(media=BufferedInputFile(b, f"p{i}.jpg"), caption=caption if i == 0 else None) for i, b in enumerate(photos)],
-        )
+        if photos:
+            msgs = await bot.send_media_group(
+                user.id,
+                [InputMediaPhoto(media=BufferedInputFile(b, f"p{i}.jpg"), caption=caption if i == 0 else None) for i, b in enumerate(photos)],
+            )
+        else:
+            await bot.send_message(user.id, caption + "\n⚠️ Test rejimi: rasmsiz yuborildi")
     except TelegramForbiddenError:
         return err("Avval botga /start yozing, keyin qayta yuboring", 403)
     except TelegramAPIError as e:
@@ -130,7 +137,7 @@ async def report(request: web.Request) -> web.Response:
             "photo_hashes": hashes,
             "lat": data["lat"],
             "lng": data["lng"],
-            "source": "webapp",
+            "source": "webapp" if photos else "webapp (rasmsiz test)",
         }
     )
     await bot.send_message(user.id, t.SENT.format(id=rec["id"]), reply_markup=main_menu(settings))

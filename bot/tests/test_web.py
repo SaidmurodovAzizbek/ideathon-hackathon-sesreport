@@ -135,3 +135,19 @@ async def test_daily_limit_per_store(client):
 async def test_old_photos_rejected(client):
     r = await client.post("/api/webapp/report", data=form(sign(), good_payload(photosTakenAt=["2020-01-01T00:00:00Z", "2020-01-01T00:00:00Z"])))
     assert r.status == 400
+
+
+async def test_no_photos_rejected_by_default(client):
+    r = await client.post("/api/webapp/report", data=form(sign(), good_payload(photosTakenAt=[]), photos=()))
+    assert r.status == 400
+
+
+async def test_no_photos_allowed_in_test_mode(tmp_path):
+    bot, db = FakeBot(), JsonStorage(tmp_path / "r.json")
+    app = build_app(bot, db, Settings(bot_token=TOKEN, allow_no_photos=True))
+    async with TestClient(TestServer(app)) as c:
+        r = await c.post("/api/webapp/report", data=form(sign(42), good_payload(photosTakenAt=[]), photos=()))
+        j = await r.json()
+        assert r.status == 200 and j["ok"], j
+        assert db.get(j["id"])["photos"] == []
+        assert bot.sent[0][0] == "msg"
