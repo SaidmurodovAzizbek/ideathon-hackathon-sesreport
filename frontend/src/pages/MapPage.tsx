@@ -5,7 +5,7 @@ import { MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet';
 import { Link } from 'react-router-dom';
 import { useDB, type Grade as G, type Store } from '../api';
 import { Grade, Icon } from '../components/bits';
-import { ATTR, meIcon, pinIcon, TASHKENT, TILE } from '../lib/map';
+import { ATTR, meIcon, pinIcon, CITY_CENTER, TILE } from '../lib/map';
 import { fmtKm, gradeColor, gradeLabel, gradeOf, haversineKm, kindLabel } from '../lib/util';
 
 function FlyTo({ target }: { target: [number, number] | null }) {
@@ -25,7 +25,7 @@ export default function MapPage() {
   const [grades, setGrades] = useState<G[]>([]);
   const [locating, setLocating] = useState(false);
 
-  const origin = me ?? TASHKENT;
+  const origin = me ?? CITY_CENTER;
   const list = useMemo(
     () =>
       stores
@@ -109,7 +109,7 @@ export default function MapPage() {
       </aside>
 
       <div className="mapview__map">
-        <MapContainer center={TASHKENT} zoom={12} scrollWheelZoom zoomControl={false}>
+        <MapContainer center={CITY_CENTER} zoom={14} scrollWheelZoom zoomControl={false}>
           <TileLayer url={TILE} attribution={ATTR} />
           <FlyTo target={fly} />
           {me && <Marker position={me} icon={meIcon} />}

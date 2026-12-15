@@ -3,7 +3,8 @@
 Do'konlardagi muddati o'tgan mahsulotlar haqida iste'molchilar xabar beradigan, do'konlarga
 ishonch darajasi beradigan va aksiyalarni ko'rsatadigan platforma.
 
-Batafsil reja: [docs/PLAN.md](docs/PLAN.md)
+Batafsil reja: [docs/PLAN.md](docs/PLAN.md) · Xulosa: [docs/PROJECT_SUMMARY.md](docs/PROJECT_SUMMARY.md) ·
+Dizayn tizimi: [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) · Tayyor promt: [docs/DESIGN_PROMPT.md](docs/DESIGN_PROMPT.md)
 
 > **Demo rejim:** backend hali yo'q. Sayt ma'lumotlarni brauzerda (localStorage) saqlaydi,
 > bot esa `bot/data/reports.json` faylida.

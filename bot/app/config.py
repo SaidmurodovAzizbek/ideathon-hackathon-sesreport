@@ -13,6 +13,8 @@ class Settings:
     webapp_url: str = ""
     admin_ids: frozenset[int] = field(default_factory=frozenset)
     data_dir: Path = Path("data")
+    web_host: str = "127.0.0.1"
+    web_port: int = 8081
 
     @property
     def webapp_enabled(self) -> bool:
@@ -33,4 +35,6 @@ def load_settings() -> Settings:
         webapp_url=os.getenv("WEBAPP_URL", "").rstrip("/"),
         admin_ids=admins,
         data_dir=Path(os.getenv("DATA_DIR", "data")),
+        web_host=os.getenv("WEB_HOST", "127.0.0.1"),
+        web_port=int(os.getenv("WEB_PORT", "8081")),
     )

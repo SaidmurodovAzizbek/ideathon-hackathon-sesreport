@@ -9,24 +9,25 @@ from aiogram.types import CallbackQuery, Message, ReplyKeyboardRemove
 from .. import texts as t
 from ..antispam import check_limits, is_duplicate_photo
 from ..config import Settings
-from ..geo import find_store, fmt_km, grade, nearest
+from ..geo import all_stores, find_store, grade, nearest
 from ..keyboards import cancel_kb, confirm_kb, location_kb, main_menu, stores_kb
 from ..states import ReportFlow
 from ..storage import JsonStorage
-from ..validation import clean_text, parse_expiry
+from ..validation import clean_text, overdue_days, parse_expiry
 from .admin import notify_admins
 
 router = Router(name="report")
 
 
-def summary(data: dict) -> str:
-    store = find_store(data["store_id"]) or {"name": "?", "address": ""}
+def summary(data: dict, extra=()) -> str:
+    ns = data.get("new_store")
+    store = ns or find_store(data["store_id"], extra) or {"name": "?", "address": ""}
     d = date.fromisoformat(data["expired_on"])
     lines = [
         "🧾 <b>Xabarni tekshiring</b>",
-        f"🏪 {escape(store['name'])} — {escape(store['address'])}",
+        f"🏪 {escape(store['name'])}" + (" (yangi do'kon, joylashuvingiz bo'yicha)" if ns else f" — {escape(store['address'])}"),
         f"📦 {escape(data['product'])}" + (f" ({escape(data['category'])})" if data.get("category") else ""),
-        f"📅 Yaroqli edi: <b>{d:%d.%m.%Y}</b> ({(date.today() - d).days} kun o'tgan)",
+        f"📅 Yaroqli edi: <b>{d:%d.%m.%Y}</b> — yuborish vaqtida <b>{overdue_days(d)} kun</b> o'tgan",
     ]
     if data.get("note"):
         lines.append(f"💬 {escape(data['note'])}")
@@ -43,9 +44,9 @@ async def begin(message: Message, state: FSMContext) -> None:
 
 
 @router.message(ReportFlow.location, F.location)
-async def got_location(message: Message, state: FSMContext) -> None:
+async def got_location(message: Message, state: FSMContext, db: JsonStorage) -> None:
     loc = message.location
-    pairs = nearest(loc.latitude, loc.longitude)
+    pairs = nearest(loc.latitude, loc.longitude, stores=all_stores(db.stores))
     await state.update_data(lat=loc.latitude, lng=loc.longitude)
     await state.set_state(ReportFlow.store)
     await message.answer("Lokatsiya qabul qilindi ✅", reply_markup=cancel_kb())
@@ -57,9 +58,35 @@ async def need_location(message: Message) -> None:
     await message.answer("Pastdagi «📍 Lokatsiyani yuborish» tugmasini bosing.", reply_markup=location_kb())
 
 
+@router.callback_query(ReportFlow.store, F.data == "store:new")
+async def new_store(cb: CallbackQuery, state: FSMContext) -> None:
+    await state.set_state(ReportFlow.new_store)
+    await cb.message.edit_reply_markup(reply_markup=None)
+    await cb.message.answer(t.ASK_NEW_STORE)
+    await cb.answer()
+
+
+@router.message(ReportFlow.new_store, F.text)
+async def new_store_name(message: Message, state: FSMContext, db: JsonStorage) -> None:
+    name = clean_text(message.text, 60)
+    if len(name) < 2:
+        await message.answer(t.ASK_NEW_STORE)
+        return
+    data = await state.get_data()
+    key = f"new:{name.lower()}"
+    if err := check_limits(db.reports, message.from_user.id, key):
+        await message.answer(f"⚠️ {err}")
+        return
+    # do'kon faqat xabar yuborilganda yaratiladi (yarim yo'lda tashlab ketilsa — keraksiz yozuv qolmaydi)
+    await state.update_data(new_store={"name": name, "lat": data["lat"], "lng": data["lng"], "address": "", "kind": "minimarket"}, store_id=key)
+    await state.set_state(ReportFlow.photo_product)
+    await message.answer(f"🏪 <b>{escape(name)}</b> — yangi do'kon sifatida joylashuvingizda belgilandi 📍")
+    await message.answer(t.ASK_PHOTO_PRODUCT)
+
+
 @router.callback_query(ReportFlow.store, F.data.startswith("store:"))
 async def chose_store(cb: CallbackQuery, state: FSMContext, db: JsonStorage) -> None:
-    store = find_store(cb.data.split(":", 1)[1])
+    store = find_store(cb.data.split(":", 1)[1], db.stores)
     if store is None:
         await cb.answer("Do'kon topilmadi", show_alert=True)
         return
@@ -76,6 +103,9 @@ async def chose_store(cb: CallbackQuery, state: FSMContext, db: JsonStorage) -> 
 async def _take_photo(message: Message, state: FSMContext, db: JsonStorage) -> str | None:
     if not message.photo:
         await message.answer(t.NEED_PHOTO)
+        return None
+    if message.forward_origin is not None:
+        await message.answer("⚠️ Uzatilgan (forward) rasm qabul qilinmaydi — hozir o'zingiz suratga oling.")
         return None
     ph = message.photo[-1]
     data = await state.get_data()
@@ -102,7 +132,7 @@ async def photo_date(message: Message, state: FSMContext, db: JsonStorage) -> No
         return
     data = await state.get_data()
     if data.get("product") and data.get("expired_on"):  # Web App'dan kelgan — ma'lumot tayyor
-        await _ask_confirm(message, state)
+        await _ask_confirm(message, state, db)
     else:
         await state.set_state(ReportFlow.product)
         await message.answer(t.ASK_PRODUCT)
@@ -120,21 +150,22 @@ async def product(message: Message, state: FSMContext) -> None:
 
 
 @router.message(ReportFlow.expiry, F.text)
-async def expiry(message: Message, state: FSMContext) -> None:
+async def expiry(message: Message, state: FSMContext, db: JsonStorage) -> None:
     try:
         d = parse_expiry(message.text)
     except ValueError as e:
         await message.answer(f"⚠️ {e}")
         return
     await state.update_data(expired_on=d.isoformat())
-    await _ask_confirm(message, state)
+    await message.answer(t.OVERDUE.format(today=f"{date.today():%d.%m.%Y}", days=overdue_days(d)))
+    await _ask_confirm(message, state, db)
 
 
-async def _ask_confirm(message: Message, state: FSMContext) -> None:
+async def _ask_confirm(message: Message, state: FSMContext, db: JsonStorage) -> None:
     await state.set_state(ReportFlow.confirm)
     data = await state.get_data()
     await message.answer("Deyarli tayyor!", reply_markup=ReplyKeyboardRemove())
-    await message.answer(summary(data), reply_markup=confirm_kb())
+    await message.answer(summary(data, db.stores), reply_markup=confirm_kb())
 
 
 @router.callback_query(ReportFlow.confirm, F.data == "confirm:send")
@@ -143,17 +174,26 @@ async def send(cb: CallbackQuery, state: FSMContext, db: JsonStorage, bot: Bot, 
     if err := check_limits(db.reports, cb.from_user.id, data["store_id"]):
         await cb.answer(err, show_alert=True)
         return
+    store_id = data["store_id"]
+    if ns := data.get("new_store"):
+        store = await db.add_store(ns["name"], ns["lat"], ns["lng"], ns.get("address", ""), ns.get("kind", "minimarket"), by=cb.from_user.id)
+        store_id = store["id"]
+    d = date.fromisoformat(data["expired_on"])
     rec = await db.add_report(
         {
             "user_id": cb.from_user.id,
             "user_name": cb.from_user.full_name,
-            "store_id": data["store_id"],
+            "store_id": store_id,
+            "limit_key": data["store_id"],
             "product": data["product"],
             "category": data.get("category", ""),
             "expired_on": data["expired_on"],
+            "overdue_days": overdue_days(d),
             "note": data.get("note", ""),
             "photos": data["photos"],
             "photo_uids": data["photo_uids"],
+            "lat": data.get("lat"),
+            "lng": data.get("lng"),
             "source": "webapp" if data.get("from_webapp") else "telegram",
         }
     )
@@ -161,7 +201,7 @@ async def send(cb: CallbackQuery, state: FSMContext, db: JsonStorage, bot: Bot, 
     await cb.message.edit_reply_markup(reply_markup=None)
     await cb.message.answer(t.SENT.format(id=rec["id"]), reply_markup=main_menu(settings))
     await cb.answer("Yuborildi ✅")
-    await notify_admins(bot, settings, rec)
+    await notify_admins(bot, settings, rec, db.stores)
 
 
 @router.callback_query(ReportFlow.confirm, F.data == "confirm:restart")
@@ -179,9 +219,6 @@ async def cancel_cb(cb: CallbackQuery, state: FSMContext, settings: Settings) ->
     await cb.answer()
 
 
-@router.message(StateFilter(ReportFlow.product, ReportFlow.expiry))
+@router.message(StateFilter(ReportFlow.product, ReportFlow.expiry, ReportFlow.new_store))
 async def need_text(message: Message) -> None:
     await message.answer("Matn ko'rinishida yozing.")
-
-
-__all__ = ["router", "summary", "fmt_km"]

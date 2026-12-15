@@ -27,36 +27,42 @@ router.message.filter(IsAdmin())
 router.callback_query.filter(IsAdmin())
 
 
-def card(r: dict) -> str:
-    store = find_store(r["store_id"]) or {"name": "?", "address": "", "trust": 0}
+def card(r: dict, extra=()) -> str:
+    store = find_store(r["store_id"], extra) or {"name": "?", "address": "", "trust": 0}
     head = {"pending": "🆕 Yangi xabar", "verified": "✅ TASDIQLANDI", "rejected": "❌ RAD ETILDI"}[r["status"]]
-    text = (
-        f"<b>{head} #{r['id']}</b>\n"
-        f"🏪 {escape(store['name'])} [{grade(store['trust'])}·{store['trust']}] — {escape(store['address'])}\n"
-        f"📦 {escape(r['product'])}\n"
-        f"📅 Yaroqli edi: {r['expired_on']}\n"
-        f"👤 {escape(r.get('user_name', ''))} · {r['source']}"
-    )
+    lines = [
+        f"<b>{head} #{r['id']}</b>",
+        f"🏪 {escape(store['name'])}{' 🆕' if store.get('custom') else ''} [{grade(store['trust'])}·{store['trust']}] — {escape(store['address'])}",
+    ]
+    if store.get("custom"):
+        lines.append(f'🗺 <a href="https://maps.google.com/?q={store["lat"]},{store["lng"]}">yangi do\'kon joylashuvi</a>')
+    lines += [
+        f"📦 {escape(r['product'])}",
+        f"📅 Yaroqli edi: {r['expired_on']} (yuborilganda {r.get('overdue_days', '?')} kun o'tgan)",
+        f"👤 {escape(r.get('user_name', ''))} · {r['source']}",
+    ]
+    if r.get("lat") is not None:
+        lines.append(f'📍 <a href="https://maps.google.com/?q={r["lat"]},{r["lng"]}">yuboruvchi joylashuvi</a>')
     if r.get("note"):
-        text += f"\n💬 {escape(r['note'])}"
+        lines.append(f"💬 {escape(r['note'])}")
     if r.get("reason"):
-        text += f"\nSabab: {escape(r['reason'])}"
-    return text
+        lines.append(f"Sabab: {escape(r['reason'])}")
+    return "\n".join(lines)
 
 
-async def send_card(bot: Bot, chat_id: int, r: dict) -> None:
+async def send_card(bot: Bot, chat_id: int, r: dict, extra=()) -> None:
     media = [InputMediaPhoto(media=fid) for fid in r.get("photos", [])[:2]]
     if media:
         await bot.send_media_group(chat_id, media)
-    await bot.send_message(chat_id, card(r), reply_markup=moderation_kb(r["id"]))
+    await bot.send_message(chat_id, card(r, extra), reply_markup=moderation_kb(r["id"]), disable_web_page_preview=True)
 
 
-async def notify_admins(bot: Bot, settings: Settings, r: dict) -> None:
+async def notify_admins(bot: Bot, settings: Settings, r: dict, extra=()) -> None:
     if not settings.admin_ids:
         log.warning("ADMIN_IDS bo'sh — xabar #%s moderatorsiz qoldi", r["id"])
     for admin_id in settings.admin_ids:
         try:
-            await send_card(bot, admin_id, r)
+            await send_card(bot, admin_id, r, extra)
         except TelegramAPIError as e:  # admin botni bloklagan bo'lishi mumkin
             log.warning("Admin %s ga yuborilmadi: %s", admin_id, e)
 
@@ -69,7 +75,7 @@ async def pending(message: Message, db: JsonStorage, bot: Bot) -> None:
         return
     await message.answer(f"Tekshiruvda: {len(items)} ta. Birinchi 10 tasi:")
     for r in items[:10]:
-        await send_card(bot, message.chat.id, r)
+        await send_card(bot, message.chat.id, r, db.stores)
 
 
 @router.message(Command("stats"))
@@ -85,11 +91,11 @@ async def _decide(cb: CallbackQuery, db: JsonStorage, bot: Bot, report_id: int, 
         return
     if r["status"] != "pending":
         await cb.answer(f"Allaqachon: {t.STATUS[r['status']]}", show_alert=True)
-        await cb.message.edit_text(card(r))
+        await cb.message.edit_text(card(r, db.stores), disable_web_page_preview=True)
         return
     r = await db.set_status(report_id, status, reason)
-    await cb.message.edit_text(card(r) + f"\n\n👮 {escape(cb.from_user.full_name)}")
-    store = find_store(r["store_id"]) or {"name": "?"}
+    await cb.message.edit_text(card(r, db.stores) + f"\n\n👮 {escape(cb.from_user.full_name)}", disable_web_page_preview=True)
+    store = find_store(r["store_id"], db.stores) or {"name": "?"}
     msg = (
         t.VERIFIED.format(id=r["id"], product=escape(r["product"]), store=escape(store["name"]))
         if status == "verified"

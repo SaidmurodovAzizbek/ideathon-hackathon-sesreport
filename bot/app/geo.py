@@ -12,8 +12,13 @@ def load_stores() -> tuple[dict, ...]:
     return tuple(json.loads(STORES_FILE.read_text(encoding="utf-8")))
 
 
-def find_store(store_id: str) -> dict | None:
-    return next((s for s in load_stores() if s["id"] == store_id), None)
+def all_stores(extra=()) -> tuple[dict, ...]:
+    """Demo do'konlar + foydalanuvchilar qo'shgan yangi do'konlar."""
+    return (*load_stores(), *extra)
+
+
+def find_store(store_id: str, extra=()) -> dict | None:
+    return next((s for s in all_stores(extra) if s["id"] == store_id), None)
 
 
 def haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
@@ -28,7 +33,7 @@ def nearest(lat: float, lng: float, limit: int = 6, max_km: float = 5.0, stores=
     stores = load_stores() if stores is None else stores
     pairs = sorted(((s, haversine_km(lat, lng, s["lat"], s["lng"])) for s in stores), key=lambda p: p[1])
     close = [p for p in pairs if p[1] <= max_km]
-    # yaqinda hech narsa bo'lmasa ham eng yaqinlarini ko'rsatamiz (demo do'konlar Toshkentda)
+    # yaqinda hech narsa bo'lmasa ham eng yaqinlarini ko'rsatamiz (demo do'konlar Buxoroda)
     return (close or pairs)[:limit]
 
 

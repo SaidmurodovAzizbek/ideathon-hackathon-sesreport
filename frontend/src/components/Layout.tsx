@@ -121,7 +121,7 @@ export function Footer() {
         </div>
         <div className="footer__row">
           <span>© {new Date().getFullYear()} SesReport — iste'molchilar uchun ochiq platforma</span>
-          <span>Ideathon hackathon · Toshkent</span>
+          <span>Ideathon hackathon · Buxoro</span>
         </div>
       </div>
     </footer>

@@ -17,7 +17,7 @@ class JsonStorage:
     def _read(self) -> dict[str, Any]:
         if self.path.exists():
             return json.loads(self.path.read_text(encoding="utf-8"))
-        return {"seq": 1000, "reports": []}
+        return {"seq": 1000, "reports": [], "stores": []}
 
     def _flush(self) -> None:
         tmp = self.path.with_suffix(".tmp")
@@ -27,6 +27,31 @@ class JsonStorage:
     @property
     def reports(self) -> list[dict]:
         return self._data["reports"]
+
+    @property
+    def stores(self) -> list[dict]:
+        """Foydalanuvchilar jonli lokatsiya bilan qo'shgan do'konlar."""
+        return self._data.setdefault("stores", [])
+
+    async def add_store(self, name: str, lat: float, lng: float, address: str = "", kind: str = "minimarket", by: int | None = None) -> dict:
+        async with self._lock:
+            n = len(self.stores) + 1
+            rec = {
+                "id": f"u{n}",
+                "name": name,
+                "kind": kind,
+                "address": address or "Manzil ko'rsatilmagan",
+                "district": "Yangi qo'shilgan",
+                "lat": round(lat, 6),
+                "lng": round(lng, 6),
+                "trust": 80,
+                "custom": True,
+                "added_by": by,
+                "created_at": time.time(),
+            }
+            self.stores.append(rec)
+            self._flush()
+            return rec
 
     async def add_report(self, report: dict) -> dict:
         async with self._lock:

@@ -7,19 +7,20 @@ const daysAgo = (d: number, h = 0) => new Date(now - d * DAY - h * 3_600_000).to
 const dateOnly = (d: number) => daysAgo(d).slice(0, 10);
 const hoursAhead = (h: number) => new Date(now + h * 3_600_000).toISOString();
 
+// Demo do'konlar Buxoro savdo majmuasi atrofida (markaz: lib/map.ts → CITY_CENTER)
 export const stores: Store[] = [
-  { id: 's1', name: 'Bodom Market', kind: 'supermarket', address: "Amir Temur ko'chasi, 41", district: 'Yunusobod', lat: 41.3401, lng: 69.2854, trust: 92, trend: 3, reportsTotal: 4, reportsVerified: 1, openHours: '08:00–23:00' },
-  { id: 's2', name: 'Oila Savdo', kind: 'minimarket', address: "Bunyodkor shoh ko'chasi, 12", district: 'Chilonzor', lat: 41.2856, lng: 69.2035, trust: 47, trend: -12, reportsTotal: 19, reportsVerified: 11, openHours: '24/7' },
-  { id: 's3', name: 'Nur Supermarket', kind: 'supermarket', address: "Mustaqillik ko'chasi, 7", district: 'Mirzo Ulug\'bek', lat: 41.3259, lng: 69.3341, trust: 78, trend: -2, reportsTotal: 8, reportsVerified: 3, openHours: '09:00–22:00' },
-  { id: 's4', name: 'Tong Non', kind: 'bakery', address: "Qatortol ko'chasi, 3A", district: 'Chilonzor', lat: 41.2925, lng: 69.2222, trust: 88, trend: 5, reportsTotal: 2, reportsVerified: 0, openHours: '06:00–20:00' },
-  { id: 's5', name: 'Baraka 24', kind: 'minimarket', address: "Farg'ona yo'li, 58", district: 'Yashnobod', lat: 41.2981, lng: 69.3297, trust: 61, trend: -6, reportsTotal: 12, reportsVerified: 6, openHours: '24/7' },
-  { id: 's6', name: 'Ipak Mart', kind: 'supermarket', address: "Shota Rustaveli, 115", district: 'Yakkasaroy', lat: 41.2847, lng: 69.2601, trust: 83, trend: 1, reportsTotal: 6, reportsVerified: 2, openHours: '08:00–23:00' },
-  { id: 's7', name: 'Sarbon Mini', kind: 'minimarket', address: "Sebzor ko'chasi, 20", district: 'Shayxontohur', lat: 41.3264, lng: 69.2462, trust: 39, trend: -9, reportsTotal: 23, reportsVerified: 15, openHours: '07:00–00:00' },
-  { id: 's8', name: 'Navro\'z Market', kind: 'supermarket', address: "Labzak ko'chasi, 66", district: 'Shayxontohur', lat: 41.3207, lng: 69.2575, trust: 74, trend: 4, reportsTotal: 7, reportsVerified: 3, openHours: '08:00–22:00' },
-  { id: 's9', name: 'Shifo Dorixona', kind: 'pharmacy', address: "Oybek ko'chasi, 18", district: 'Mirobod', lat: 41.2979, lng: 69.2736, trust: 95, trend: 0, reportsTotal: 1, reportsVerified: 0, openHours: '24/7' },
-  { id: 's10', name: 'Olma Do\'kon', kind: 'minimarket', address: "Qoraqamish 2/4, 9-uy", district: 'Olmazor', lat: 41.3526, lng: 69.2197, trust: 56, trend: -3, reportsTotal: 10, reportsVerified: 5, openHours: '08:00–23:00' },
-  { id: 's11', name: 'Doston Savdo', kind: 'minimarket', address: "Sergeli 7-mavze, 14", district: 'Sergeli', lat: 41.2271, lng: 69.2224, trust: 70, trend: 2, reportsTotal: 6, reportsVerified: 2, openHours: '08:00–22:00' },
-  { id: 's12', name: 'Yangi Bozor Mart', kind: 'supermarket', address: "Bog'ishamol ko'chasi, 220", district: 'Yunusobod', lat: 41.3672, lng: 69.2903, trust: 86, trend: 6, reportsTotal: 3, reportsVerified: 1, openHours: '09:00–23:00' },
+  { id: 's1', name: 'Bodom Market', kind: 'supermarket', address: "Mustaqillik ko'chasi, 12", district: 'Markaz', lat: 39.7702, lng: 64.4268, trust: 92, trend: 3, reportsTotal: 4, reportsVerified: 1, openHours: '08:00–23:00' },
+  { id: 's2', name: 'Oila Savdo', kind: 'minimarket', address: "Muhammad Iqbol ko'chasi, 25", district: 'Markaz', lat: 39.7661, lng: 64.4302, trust: 47, trend: -12, reportsTotal: 19, reportsVerified: 11, openHours: '24/7' },
+  { id: 's3', name: 'Nur Supermarket', kind: 'supermarket', address: "Bahouddin Naqshband ko'chasi, 40", district: 'Markaz', lat: 39.7735, lng: 64.4189, trust: 78, trend: -2, reportsTotal: 8, reportsVerified: 3, openHours: '09:00–22:00' },
+  { id: 's4', name: 'Tong Non', kind: 'bakery', address: "Ibn Sino ko'chasi, 8", district: 'Ibn Sino', lat: 39.7628, lng: 64.4215, trust: 88, trend: 5, reportsTotal: 2, reportsVerified: 0, openHours: '06:00–20:00' },
+  { id: 's5', name: 'Baraka 24', kind: 'minimarket', address: "Alpomish ko'chasi, 17", district: 'Alpomish', lat: 39.7598, lng: 64.4342, trust: 61, trend: -6, reportsTotal: 12, reportsVerified: 6, openHours: '24/7' },
+  { id: 's6', name: 'Ipak Mart', kind: 'supermarket', address: "Piridastgir ko'chasi, 3", district: 'Piridastgir', lat: 39.7790, lng: 64.4325, trust: 83, trend: 1, reportsTotal: 6, reportsVerified: 2, openHours: '08:00–23:00' },
+  { id: 's7', name: 'Sarbon Mini', kind: 'minimarket', address: "Ko'hna shahar, Xo'ja Nurobobod, 11", district: "Ko'hna shahar", lat: 39.7748, lng: 64.4131, trust: 39, trend: -9, reportsTotal: 23, reportsVerified: 15, openHours: '07:00–00:00' },
+  { id: 's8', name: "Navro'z Market", kind: 'supermarket', address: "G'ijduvon ko'chasi, 56", district: "G'ijduvon yo'li", lat: 39.7831, lng: 64.4247, trust: 74, trend: 4, reportsTotal: 7, reportsVerified: 3, openHours: '08:00–22:00' },
+  { id: 's9', name: 'Shifo Dorixona', kind: 'pharmacy', address: "Mustaqillik ko'chasi, 2", district: 'Markaz', lat: 39.7681, lng: 64.4249, trust: 95, trend: 0, reportsTotal: 1, reportsVerified: 0, openHours: '24/7' },
+  { id: 's10', name: "Olma Do'kon", kind: 'minimarket', address: "Qayum Murtazoyev ko'chasi, 9", district: 'Vokzal', lat: 39.7552, lng: 64.4268, trust: 56, trend: -3, reportsTotal: 10, reportsVerified: 5, openHours: '08:00–23:00' },
+  { id: 's11', name: 'Doston Savdo', kind: 'minimarket', address: "Kogon yo'li, 21", district: "Kogon yo'li", lat: 39.7577, lng: 64.4412, trust: 70, trend: 2, reportsTotal: 6, reportsVerified: 2, openHours: '08:00–22:00' },
+  { id: 's12', name: 'Yangi Bozor Mart', kind: 'supermarket', address: "Markaziy dehqon bozori yonida", district: 'Bozor', lat: 39.7808, lng: 64.4380, trust: 86, trend: 6, reportsTotal: 3, reportsVerified: 1, openHours: '09:00–23:00' },
 ];
 
 const tones = ['#e8d6b9', '#cfe0d1', '#f0c9b8', '#d8d3ea', '#f3e2a1', '#c9dbe6'];

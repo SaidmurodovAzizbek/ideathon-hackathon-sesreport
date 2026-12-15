@@ -26,10 +26,18 @@ HELP = (
 
 ASK_LOCATION = "📍 Lokatsiyangizni yuboring (pastdagi tugma) — yaqin do'konlarni topamiz."
 ASK_STORE = "🏪 Qaysi do'kon? Yaqin do'konlar:"
+ASK_NEW_STORE = (
+    "➕ <b>Yangi do'kon</b>\nJoylashuv sifatida hozir yuborgan <b>jonli lokatsiyangiz</b> olinadi.\n"
+    "Do'kon nomini yozing (masalan: <i>Hamid aka do'koni</i>):"
+)
 ASK_PHOTO_PRODUCT = "📸 <b>1/2</b> — Mahsulotning o'zini suratga oling va yuboring."
 ASK_PHOTO_DATE = "📸 <b>2/2</b> — Endi <b>yaroqlilik muddati</b> yozilgan joyni yaqindan suratga oling."
 ASK_PRODUCT = "✍️ Mahsulot nomini yozing (masalan: <i>Qatiq 1L</i>)."
-ASK_EXPIRY = "📅 Yaroqlilik muddati qaysi sana edi? (masalan: <i>09.12.2026</i>)"
+ASK_EXPIRY = (
+    "📅 Qadoqdagi <b>yaroqlilik muddati</b> qaysi sana? (masalan: <i>09.12.2026</i>)\n"
+    "Necha kun o'tgani yuborish vaqtiga qarab avtomatik hisoblanadi."
+)
+OVERDUE = "⏱ Bugun {today} — muddati <b>{days} kun</b> oldin tugagan."
 NEED_PHOTO = "Iltimos, rasm yuboring (fayl emas, oddiy rasm sifatida)."
 DUP_PHOTO = "⚠️ Bu rasm avval boshqa xabarda ishlatilgan. Iltimos, yangi rasm oling."
 CANCELLED = "Bekor qilindi."

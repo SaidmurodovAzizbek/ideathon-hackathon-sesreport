@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from app.validation import clean_text, parse_expiry
+from app.validation import clean_text, overdue_days, parse_expiry
 
 TODAY = date(2026, 12, 15)
 
@@ -33,3 +33,8 @@ def test_clean_text():
     assert clean_text("  Qatiq \n  1L  ") == "Qatiq 1L"
     assert len(clean_text("x" * 500, 80)) == 80
     assert clean_text(None) == ""
+
+
+def test_overdue_days_counts_from_today():
+    assert overdue_days(date(2026, 12, 3), TODAY) == 12
+    assert overdue_days(date(2026, 12, 14), TODAY) == 1

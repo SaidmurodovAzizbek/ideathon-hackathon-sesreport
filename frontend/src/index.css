@@ -461,7 +461,6 @@ kbd { font-family: var(--f-mono); font-size: 11px; padding: 1px 6px; border: 1.5
 .wz-err { margin-top: 16px; padding: 10px 14px; border: var(--bw) solid var(--alarm); background: var(--alarm-soft); border-radius: 10px; font-weight: 600; font-size: 15px; }
 .wz-nav { display: flex; justify-content: space-between; gap: 12px; margin-top: 22px; padding-top: 18px; border-top: 1.5px dashed var(--ink-3); }
 .wz-done { padding: 40px 28px; text-align: center; }
-.wz--tg .wz-photos { display: none; }
 .receipt { font-size: 15px; background: var(--card); padding: 18px; border: 1.5px dashed var(--ink-3); border-radius: 6px; }
 .receipt__head { text-align: center; font-size: 12px; padding-bottom: 12px; margin-bottom: 8px; border-bottom: 1.5px dashed var(--ink-3); }
 .receipt__row { display: flex; align-items: baseline; gap: 8px; padding: 5px 0; }
@@ -523,3 +522,55 @@ kbd { font-family: var(--f-mono); font-size: 11px; padding: 1px 6px; border: 1.5
 .sheet__stats div:last-child { border-right: 0; }
 .sheet__stats b { display: block; font-family: var(--f-display); font-size: 24px; }
 .sheet__stats span { font-family: var(--f-mono); font-size: 11px; color: var(--ink-2); }
+
+/* ───────────── jonli kamera ───────────── */
+.cam { position: fixed; inset: 0; z-index: 200; background: #0c0b09; color: var(--paper); display: flex; flex-direction: column; }
+.cam__top { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
+.cam__top b { flex: 1; font-family: var(--f-display); font-size: 17px; }
+.cam__rec { display: inline-flex; align-items: center; gap: 6px; font-family: var(--f-mono); font-size: 11px; padding: 4px 8px; border: 1.5px solid var(--alarm); border-radius: 6px; color: var(--alarm); }
+.cam__rec i { width: 8px; height: 8px; border-radius: 50%; background: var(--alarm); animation: pulse 1s infinite; }
+.cam__x { width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid #555; background: none; color: var(--paper); font-size: 18px; }
+.cam__view { position: relative; flex: 1; min-height: 0; overflow: hidden; display: grid; place-items: center; }
+.cam__view video { width: 100%; height: 100%; object-fit: cover; }
+.cam__frame { position: absolute; inset: 14% 10%; pointer-events: none; }
+.cam__frame i { position: absolute; width: 34px; height: 34px; border: 4px solid var(--mustard); }
+.cam__frame i:nth-child(1) { top: 0; left: 0; border-right: 0; border-bottom: 0; border-radius: 10px 0 0 0; }
+.cam__frame i:nth-child(2) { top: 0; right: 0; border-left: 0; border-bottom: 0; border-radius: 0 10px 0 0; }
+.cam__frame i:nth-child(3) { bottom: 0; left: 0; border-right: 0; border-top: 0; border-radius: 0 0 0 10px; }
+.cam__frame i:nth-child(4) { bottom: 0; right: 0; border-left: 0; border-top: 0; border-radius: 0 0 10px 0; }
+.cam__msg { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 24px; }
+.cam__msg small { color: #b9b0a3; }
+.cam__hint { position: absolute; top: 16px; left: 50%; translate: -50% 0; background: rgba(0,0,0,.55); padding: 6px 12px; border-radius: 999px; font-size: 14px; white-space: nowrap; }
+.cam__flash { position: absolute; inset: 0; background: #fff; pointer-events: none; }
+.cam__bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 18px 20px calc(18px + env(safe-area-inset-bottom)); gap: 12px; }
+.cam__geo { font-size: 11px; color: #b9b0a3; }
+.cam__shutter { width: 76px; height: 76px; border-radius: 50%; border: 5px solid var(--paper); background: var(--alarm); box-shadow: 0 0 0 4px #0c0b09 inset; }
+.cam__shutter:disabled { opacity: .35; }
+.cam__flip { justify-self: end; width: 48px; height: 48px; border-radius: 50%; border: 1.5px solid #555; background: none; color: var(--paper); font-size: 22px; }
+.drop { font: inherit; color: inherit; padding: 0; }
+.drop__retake { position: absolute; bottom: 10px; left: 50%; translate: -50% 0; background: var(--ink); color: var(--paper); font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 999px; white-space: nowrap; }
+
+/* ───────────── jonli lokatsiya ───────────── */
+.lp__status { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 14px; padding: 10px 12px; border: 1.5px solid var(--ink); border-radius: 10px; background: var(--paper); margin-bottom: 12px; }
+.lp__dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ink-3); flex: none; }
+.lp__status--live .lp__dot { background: var(--fresh); box-shadow: 0 0 0 0 rgba(18,154,91,.6); animation: livering 1.6s infinite; }
+.lp__status--waiting .lp__dot { background: var(--mustard); animation: pulse 1s infinite; }
+.lp__status--denied .lp__dot, .lp__status--unsupported .lp__dot { background: var(--alarm); }
+@keyframes livering { 70% { box-shadow: 0 0 0 10px rgba(18,154,91,0); } 100% { box-shadow: 0 0 0 0 rgba(18,154,91,0); } }
+.lp__map { position: relative; height: 260px; border: var(--bw) solid var(--ink); border-radius: 12px; overflow: hidden; }
+.lp__map .leaflet-container { height: 100%; }
+.lp__follow { position: absolute; z-index: 500; right: 10px; bottom: 10px; }
+.lp__follow[aria-pressed='true'] { background: var(--fresh-soft); }
+.lp__new { margin-top: 14px; }
+.lp__add { background: var(--mustard-soft); }
+.lp__plus { width: 34px; height: 34px; border-radius: 50%; border: var(--bw) dashed var(--ink); display: grid; place-items: center; font-family: var(--f-display); font-weight: 900; }
+.pin--new .pin__b { animation: bob 1.4s ease-in-out infinite; }
+@keyframes bob { 50% { translate: 0 -5px; } }
+
+/* muddat hisoblagich */
+.overdue-box { display: flex; align-items: center; gap: 16px; padding: 14px 16px; border: var(--bw) solid var(--ink); border-radius: 12px; background: var(--alarm-soft); }
+.overdue-box b { font-size: 46px; line-height: 1; color: var(--alarm); min-width: 1.4em; text-align: center; }
+.overdue-box small { color: var(--ink-2); font-size: 11px; }
+.overdue-box--ok { background: var(--fresh-soft); }
+.overdue-box--ok b { color: var(--fresh); }
+.overdue-box--empty { background: var(--paper); font-size: 12px; color: var(--ink-2); border-style: dashed; }

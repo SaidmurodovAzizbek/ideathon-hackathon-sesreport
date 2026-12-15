@@ -11,7 +11,7 @@ export interface State {
   promos: Promo[];
 }
 
-const KEY = 'sesreport-demo-v1';
+const KEY = 'sesreport-demo-v2'; // v2: Buxoro do'konlari
 
 export const seed = (): State => ({
   stores: structuredClone(seedStores),
@@ -52,7 +52,7 @@ export function setStatus(s: State, reportId: string, status: ReportStatus, reas
   return next;
 }
 
-export type NewReport = Pick<Report, 'storeId' | 'product' | 'category' | 'expiredOn' | 'note' | 'author' | 'source'> & { photos?: string[] };
+export type NewReport = Pick<Report, 'storeId' | 'product' | 'category' | 'expiredOn' | 'note' | 'author' | 'source'> & { photos?: string[]; lat?: number; lng?: number };
 
 export function addReport(s: State, data: NewReport, now = new Date()): State {
   const tones = ['#e8d6b9', '#cfe0d1', '#f0c9b8', '#d8d3ea', '#f3e2a1', '#c9dbe6'];
@@ -67,6 +67,34 @@ export function addReport(s: State, data: NewReport, now = new Date()): State {
     ...patchStore(s, data.storeId, (st) => ({ reportsTotal: st.reportsTotal + 1 })),
     reports: [report, ...s.reports],
   };
+}
+
+export interface NewStore {
+  name: string;
+  address: string;
+  lat: number;
+  lng: number;
+  kind: Store['kind'];
+}
+
+/** Ro'yxatda yo'q do'kon — foydalanuvchi jonli lokatsiya bilan qo'shadi (moderator keyin tasdiqlaydi) */
+export function addStore(s: State, d: NewStore, now = new Date()): [State, string] {
+  const name = d.name.trim();
+  if (name.length < 2) throw new Error("Do'kon nomini yozing");
+  if (!Number.isFinite(d.lat) || !Number.isFinite(d.lng)) throw new Error("Do'kon joylashuvi belgilanmagan");
+  const id = `n${now.getTime().toString(36)}`;
+  const store: Store = {
+    id, name, kind: d.kind, address: d.address.trim() || "Manzil ko'rsatilmagan", district: 'Yangi qo\'shilgan',
+    lat: d.lat, lng: d.lng, trust: 80, trend: 0, reportsTotal: 0, reportsVerified: 0, openHours: '—', custom: true,
+  };
+  return [{ ...s, stores: [...s.stores, store] }, id];
+}
+
+/** Botda qo'shilgan do'konlarni (Web App uchun) qo'shish — mavjudlari o'zgarmaydi */
+export function mergeStores(s: State, extra: Store[]): State {
+  const known = new Set(s.stores.map((x) => x.id));
+  const fresh = extra.filter((x) => !known.has(x.id));
+  return fresh.length ? { ...s, stores: [...s.stores, ...fresh] } : s;
 }
 
 export function replyTo(s: State, reportId: string, text: string, now = new Date()): State {
@@ -137,6 +165,15 @@ export const db = {
   reply: (id: string, text: string) => commit(replyTo(state, id, text)),
   addPromo: (p: Omit<Promo, 'id'>) => commit(addPromo(state, p)),
   removePromo: (id: string) => commit(removePromo(state, id)),
+  addStore: (d: NewStore) => {
+    const [next, id] = addStore(state, d);
+    commit(next);
+    return id;
+  },
+  mergeStores: (extra: Store[]) => {
+    const next = mergeStores(state, extra);
+    if (next !== state) commit(next);
+  },
   reset: () => {
     safe(() => localStorage.removeItem('sesreport-report-log'), undefined);
     commit(seed());

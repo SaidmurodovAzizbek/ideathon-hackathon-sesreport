@@ -15,7 +15,7 @@ def check_limits(reports: list[dict], user_id: int, store_id: str, now: float | 
     """Xato matnini qaytaradi yoki None (ruxsat)."""
     now = now or time.time()
     today = [r for r in reports if r["user_id"] == user_id and now - r["created_at"] < DAY and r["status"] != "rejected"]
-    if sum(r["store_id"] == store_id for r in today) >= PER_STORE_PER_DAY:
+    if sum(store_id in (r["store_id"], r.get("limit_key")) for r in today) >= PER_STORE_PER_DAY:
         return "Bu do'kon haqida bugun xabar bergansiz. Ertaga qayta urinib ko'ring."
     if len(today) >= PER_USER_PER_DAY:
         return f"Kunlik limit: {PER_USER_PER_DAY} ta xabar. Ertaga davom eting."
@@ -23,8 +23,8 @@ def check_limits(reports: list[dict], user_id: int, store_id: str, now: float | 
 
 
 def is_duplicate_photo(reports: list[dict], file_unique_id: str) -> bool:
-    """Bir xil rasm (Telegram file_unique_id) boshqa shikoyatda ishlatilganmi."""
-    return any(file_unique_id in r.get("photo_uids", []) for r in reports)
+    """Bir xil rasm (Telegram file_unique_id yoki Web App rasmi sha256) boshqa shikoyatda ishlatilganmi."""
+    return any(file_unique_id in r.get("photo_uids", []) or file_unique_id in r.get("photo_hashes", []) for r in reports)
 
 
 class ThrottlingMiddleware(BaseMiddleware):

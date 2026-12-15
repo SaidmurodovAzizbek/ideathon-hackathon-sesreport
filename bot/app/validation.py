@@ -32,3 +32,8 @@ def parse_expiry(text: str, today: date | None = None) -> date:
 
 def clean_text(text: str | None, max_len: int = 120) -> str:
     return re.sub(r"\s+", " ", (text or "")).strip()[:max_len]
+
+
+def overdue_days(expired: date, today: date | None = None) -> int:
+    """Yuborish vaqtidagi (bugungi) sana bo'yicha muddat necha kun oldin tugagan."""
+    return ((today or date.today()) - expired).days

@@ -7,5 +7,7 @@ export default defineConfig({
   server: {
     // Telegram Web App sinovi uchun HTTPS tunnel domenlariga ruxsat
     allowedHosts: ['.trycloudflare.com', '.ngrok-free.app', '.ngrok.app'],
+    // Web App → bot ichidagi HTTP server (rasmli shikoyatlar)
+    proxy: { '/api': 'http://127.0.0.1:8081' },
   },
 })

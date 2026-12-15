@@ -2,11 +2,11 @@ import { AnimatePresence, motion } from 'framer-motion';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useMemo, useState } from 'react';
 import { MapContainer, Marker, TileLayer } from 'react-leaflet';
-import { useDB, type Store } from '../api';
+import { db, useDB, type Store } from '../api';
 import { Grade, Icon } from '../components/bits';
 import { PromoCard } from '../components/cards';
 import ReportWizard from '../components/ReportWizard';
-import { ATTR, meIcon, pinIcon, TASHKENT, TILE } from '../lib/map';
+import { ATTR, meIcon, pinIcon, CITY_CENTER, TILE } from '../lib/map';
 import { insideTelegram, loadTelegram, type TgWebApp } from '../lib/telegram';
 import { fmtKm, gradeLabel, gradeOf, haversineKm, kindLabel } from '../lib/util';
 
@@ -30,10 +30,15 @@ export default function TgPage() {
       setTg(w);
     });
     navigator.geolocation?.getCurrentPosition((p) => setMe([p.coords.latitude, p.coords.longitude]), () => {}, { timeout: 6000 });
+    // botda foydalanuvchilar qo'shgan yangi do'konlar
+    fetch('/api/stores')
+      .then((r) => (r.ok ? r.json() : []))
+      .then((l: Store[]) => Array.isArray(l) && db.mergeStores(l))
+      .catch(() => {});
   }, []);
 
   const near = useMemo(
-    () => stores.map((s) => ({ s, km: haversineKm(me ?? TASHKENT, [s.lat, s.lng]) })).sort((a, b) => a.km - b.km),
+    () => stores.map((s) => ({ s, km: haversineKm(me ?? CITY_CENTER, [s.lat, s.lng]) })).sort((a, b) => a.km - b.km),
     [stores, me],
   );
 
@@ -59,7 +64,7 @@ export default function TgPage() {
           {tab === 'near' && (
             <>
               <div className="tgapp__map">
-                <MapContainer center={me ?? TASHKENT} zoom={12} zoomControl={false} attributionControl={false}>
+                <MapContainer center={me ?? CITY_CENTER} zoom={14} zoomControl={false} attributionControl={false}>
                   <TileLayer url={TILE} attribution={ATTR} />
                   {me && <Marker position={me} icon={meIcon} />}
                   {stores.map((s) => <Marker key={s.id} position={[s.lat, s.lng]} icon={pinIcon(s, open?.id === s.id)} eventHandlers={{ click: () => setOpen(s) }} />)}
@@ -95,11 +100,8 @@ export default function TgPage() {
                 key={reportStore ?? 'none'}
                 mode="tg"
                 initialStore={reportStore}
-                onDone={(d) => {
-                  tg?.HapticFeedback?.notificationOccurred('success');
-                  // Faqat klaviatura tugmasidan ochilgan Web App'da sendData ishlaydi → bot rasmlarni so'raydi
-                  if (insideTelegram(tg)) setTimeout(() => tg!.sendData(JSON.stringify({ t: 'report', ...d })), 1200);
-                }}
+                tg={insideTelegram(tg) ? tg : null}
+                onDone={() => tg?.HapticFeedback?.notificationOccurred('success')}
               />
             </>
           )}

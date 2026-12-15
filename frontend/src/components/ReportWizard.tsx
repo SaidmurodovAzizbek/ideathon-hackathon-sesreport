@@ -1,10 +1,12 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { useMemo, useRef, useState } from 'react';
-import { canReport, db, useDB, type Report, type Store } from '../api';
-import { shrinkImage } from '../lib/image';
-import { TASHKENT } from '../lib/map';
-import { fmtDate, fmtKm, haversineKm, kindLabel } from '../lib/util';
-import { Grade, Icon } from './bits';
+import { useRef, useState } from 'react';
+import { canReport, db, useDB } from '../api';
+import type { NewStore } from '../api/db';
+import { submitToBot, type TgWebApp } from '../lib/telegram';
+import { fmtDate, localIso, overdueDays } from '../lib/util';
+import { Icon } from './bits';
+import CameraCapture, { type Shot } from './CameraCapture';
+import LocationPicker, { useLiveLocation } from './LocationPicker';
 
 export const CATEGORIES = ['Sut mahsulotlari', "Go'sht mahsulotlari", 'Bolalar ovqati', 'Non', 'Shirinliklar', 'Ichimliklar', 'Konservalar', 'Souslar', 'Tuxum', 'Boshqa'];
 
@@ -18,39 +20,41 @@ export interface WizardData {
 }
 
 type Props = {
-  /** tg — Telegram Web App: rasm qadami yo'q (rasmlar chatda yuboriladi) */
+  /** tg — Telegram Web App: yuborilganda rasmlar bilan birga botga ketadi */
   mode?: 'web' | 'tg';
+  /** Telegram ichida bo'lsa — botga yuborish uchun */
+  tg?: TgWebApp | null;
   initialStore?: string;
-  onDone?: (d: WizardData, r?: Report) => void;
+  onDone?: (d: WizardData, id: string) => void;
 };
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
+const STEPS = ['Joy', 'Rasmlar', 'Mahsulot', 'Tasdiqlash'] as const;
+const PHOTO_SLOTS = [
+  { label: "Mahsulotning o'zi", hint: "Mahsulot to'liq kadrga tushsin" },
+  { label: 'Yaroqlilik muddati', hint: 'Sana yozilgan joyni yaqindan, aniq oling' },
+];
 
-export default function ReportWizard({ mode = 'web', initialStore, onDone }: Props) {
+
+export default function ReportWizard({ mode = 'web', tg, initialStore, onDone }: Props) {
   const { stores } = useDB();
-  const steps = mode === 'web' ? ["Do'kon", 'Rasmlar', "Ma'lumot", 'Tasdiqlash'] : ["Do'kon", "Ma'lumot", 'Tasdiqlash'];
+  const geo = useLiveLocation();
   const [step, setStep] = useState(initialStore ? 1 : 0);
   const [dir, setDir] = useState(1);
-  const [me, setMe] = useState<[number, number] | null>(null);
-  const [q, setQ] = useState('');
   const [d, setD] = useState<WizardData>({ storeId: initialStore ?? '', product: '', category: CATEGORIES[0], expiredOn: '', note: '', author: '' });
-  const [photos, setPhotos] = useState<(string | null)[]>([null, null]);
+  const [newStore, setNewStore] = useState<NewStore | null>(null);
+  const [shots, setShots] = useState<(Shot | null)[]>([null, null]);
+  const [cam, setCam] = useState<number | null>(null);
   const [err, setErr] = useState('');
-  const [done, setDone] = useState<Report | null | 'tg'>(null);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<{ id: string; viaBot: boolean } | null>(null);
   const honeypot = useRef<HTMLInputElement>(null);
   const startedAt = useRef(Date.now());
 
   const store = stores.find((s) => s.id === d.storeId);
-  const list = useMemo(
-    () =>
-      stores
-        .map((s) => ({ s, km: haversineKm(me ?? TASHKENT, [s.lat, s.lng]) }))
-        .filter(({ s }) => (s.name + s.district + s.address).toLowerCase().includes(q.toLowerCase()))
-        .sort((a, b) => a.km - b.km),
-    [stores, me, q],
-  );
+  const storeName = newStore ? newStore.name : store?.name;
+  const name = STEPS[step];
+  const overdue = d.expiredOn ? overdueDays(d.expiredOn) : null;
 
-  const name = steps[step];
   const go = (n: number) => {
     setErr('');
     setDir(n > step ? 1 : -1);
@@ -58,12 +62,17 @@ export default function ReportWizard({ mode = 'web', initialStore, onDone }: Pro
   };
 
   const validate = (): string => {
-    if (name === "Do'kon" && !d.storeId) return "Do'konni tanlang";
-    if (name === 'Rasmlar' && photos.some((p) => !p)) return 'Ikkala rasm ham kerak: mahsulot va yaroqlilik muddati';
-    if (name === "Ma'lumot") {
+    if (name === 'Joy') {
+      if (newStore) {
+        if (newStore.name.trim().length < 2) return "Yangi do'kon nomini yozing";
+      } else if (!d.storeId) return "Do'konni tanlang yoki yangisini qo'shing";
+    }
+    if (name === 'Rasmlar' && shots.some((p) => !p)) return 'Ikkala rasm ham kerak: mahsulot va yaroqlilik muddati';
+    if (name === 'Mahsulot') {
       if (d.product.trim().length < 2) return 'Mahsulot nomini yozing';
       if (!d.expiredOn) return 'Yaroqlilik muddatini kiriting';
-      if (d.expiredOn >= todayIso()) return "Bu sana hali o'tmagan — shikoyat faqat muddati o'tgan mahsulot uchun";
+      if (overdue !== null && overdue <= 0) return "Bu sana hali o'tmagan — shikoyat faqat muddati o'tgan mahsulot uchun";
+      if (overdue !== null && overdue > 3 * 365) return "Sana juda eski ko'rinadi — tekshiring";
     }
     return '';
   };
@@ -74,36 +83,50 @@ export default function ReportWizard({ mode = 'web', initialStore, onDone }: Pro
     go(step + 1);
   };
 
-  const submit = () => {
+  const submit = async () => {
     // antispam: honeypot + juda tez to'ldirish + kunlik limit
     if (honeypot.current?.value) return setErr('Xatolik');
     if (Date.now() - startedAt.current < 4000) return setErr("Juda tez! Ma'lumotlarni tekshirib chiqing.");
-    const chk = canReport(db.reportLog(), d.storeId);
+    const key = newStore ? `new:${newStore.name.toLowerCase()}` : d.storeId;
+    const chk = canReport(db.reportLog(), key);
     if (!chk.ok) return setErr(chk.reason);
-    db.logReport(d.storeId);
-    if (mode === 'tg') {
-      setDone('tg');
-      onDone?.(d);
-      return;
-    }
-    const r = db.addReport({ ...d, author: d.author.trim() || 'Anonim', source: 'web', photos: photos as string[] });
-    setDone(r);
-    onDone?.(d, r);
-  };
-
-  const pick = async (k: number, f?: File) => {
-    if (!f) return;
+    const photos = shots.map((s) => s!.dataUrl);
+    const here = geo.pos ? { lat: geo.pos[0], lng: geo.pos[1] } : {};
+    setBusy(true);
+    setErr('');
     try {
-      const url = await shrinkImage(f);
-      setPhotos((p) => p.map((x, i) => (i === k ? url : x)));
-      setErr('');
+      if (mode === 'tg' && tg?.initData) {
+        // Telegram ichida: haqiqiy botga yuboriladi (adminlarga rasmlar bilan boradi)
+        const r = await submitToBot(
+          tg,
+          {
+            ...(newStore ? { newStore } : { storeId: d.storeId }),
+            product: d.product.trim(),
+            category: d.category,
+            expiredOn: d.expiredOn,
+            note: d.note.trim(),
+            ...here,
+            photosTakenAt: shots.map((s) => s!.takenAt),
+          },
+          photos,
+        );
+        db.logReport(key);
+        setDone({ id: String(r.id), viaBot: true });
+        onDone?.(d, String(r.id));
+        return;
+      }
+      // Saytda (demo): brauzerdagi bazaga
+      const storeId = newStore ? db.addStore(newStore) : d.storeId;
+      const r = db.addReport({ ...d, storeId, product: d.product.trim(), author: d.author.trim() || 'Anonim', source: mode === 'tg' ? 'telegram' : 'web', photos, ...here });
+      db.logReport(key);
+      setDone({ id: r.id, viaBot: false });
+      onDone?.(d, r.id);
     } catch (e) {
       setErr((e as Error).message);
+    } finally {
+      setBusy(false);
     }
   };
-
-  const locate = () =>
-    navigator.geolocation?.getCurrentPosition((p) => setMe([p.coords.latitude, p.coords.longitude]), () => setErr("Joylashuvni aniqlab bo'lmadi"));
 
   if (done)
     return (
@@ -116,21 +139,22 @@ export default function ReportWizard({ mode = 'web', initialStore, onDone }: Pro
           transition={{ type: 'spring', stiffness: 380, damping: 14, delay: 0.2 }}
         >
           Qabul<br />qilindi
-          <small>{done === 'tg' ? 'RASMLARNI CHATGA YUBORING' : `#${done.id.toUpperCase()}`}</small>
+          <small>#{done.id.toUpperCase()}</small>
         </motion.div>
         <h3 style={{ marginTop: 28 }}>Rahmat! Xabaringiz moderatorga yuborildi.</h3>
         <p className="muted">
-          {done === 'tg'
-            ? "Bot endi sizdan 2 ta rasm so'raydi: mahsulot va muddat yozilgan joy."
+          {done.viaBot
+            ? 'Tasdiq va rasmlar bot chatiga yuborildi. Natija haqida bot xabar beradi.'
             : "Tasdiqlangach do'konning ishonch balli qayta hisoblanadi. Holatni shikoyatlar lentasida kuzatishingiz mumkin."}
         </p>
+        {done.viaBot && tg && <button className="btn btn--ink" onClick={() => tg.close()}>Botga qaytish</button>}
       </motion.div>
     );
 
   return (
-    <div className={`wz ${mode === 'tg' ? 'wz--tg' : ''}`}>
+    <div className="wz">
       <ol className="wz-steps">
-        {steps.map((s, i) => (
+        {STEPS.map((s, i) => (
           <li key={s} data-state={i < step ? 'done' : i === step ? 'now' : 'next'}>
             <button type="button" onClick={() => i < step && go(i)} disabled={i >= step}>
               <span className="wz-steps__n">{i < step ? '✓' : i + 1}</span>
@@ -138,54 +162,54 @@ export default function ReportWizard({ mode = 'web', initialStore, onDone }: Pro
             </button>
           </li>
         ))}
-        <motion.i className="wz-steps__bar" animate={{ scaleX: step / (steps.length - 1) }} transition={{ type: 'spring', stiffness: 120, damping: 20 }} />
+        <motion.i className="wz-steps__bar" animate={{ scaleX: step / (STEPS.length - 1) }} transition={{ type: 'spring', stiffness: 120, damping: 20 }} />
       </ol>
 
       <div className="wz-body card">
         <AnimatePresence mode="wait" custom={dir}>
-          <motion.div
-            key={name}
-            custom={dir}
-            initial={{ opacity: 0, x: 40 * dir }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -40 * dir }}
-            transition={{ duration: 0.28 }}
-          >
-            {name === "Do'kon" && (
+          <motion.div key={name} initial={{ opacity: 0, x: 40 * dir }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -40 * dir }} transition={{ duration: 0.28 }}>
+            {name === 'Joy' && (
+              <LocationPicker
+                geo={geo}
+                stores={stores}
+                storeId={d.storeId}
+                newStore={newStore}
+                onStore={(id) => {
+                  setNewStore(null);
+                  setD({ ...d, storeId: id });
+                }}
+                onNewStore={setNewStore}
+              />
+            )}
+
+            {name === 'Rasmlar' && (
               <>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
-                  <input className="search" placeholder="Do'kon nomi yoki manzil…" value={q} onChange={(e) => setQ(e.target.value)} />
-                  <button type="button" className="btn btn--sm" onClick={locate}>{Icon.locate} Yaqinimdagilar</button>
-                </div>
-                <div className="wz-stores">
-                  {list.map(({ s, km }) => (
-                    <StoreOption key={s.id} s={s} km={km} active={d.storeId === s.id} onClick={() => setD({ ...d, storeId: s.id })} />
+                <p className="muted" style={{ margin: '0 0 14px', fontSize: 15 }}>
+                  📷 Faqat <b>jonli kamera</b> orqali — rasmga olingan vaqt va joy avtomatik shtamplanadi. Galereyadan yuklab bo'lmaydi.
+                </p>
+                <div className="wz-photos">
+                  {PHOTO_SLOTS.map((slot, k) => (
+                    <button key={k} type="button" className="drop" data-filled={!!shots[k]} onClick={() => setCam(k)}>
+                      {shots[k] ? (
+                        <>
+                          <motion.img src={shots[k]!.dataUrl} alt={slot.label} initial={{ scale: 1.1, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} />
+                          <span className="drop__retake">↻ Qayta olish</span>
+                        </>
+                      ) : (
+                        <span className="drop__hint">
+                          {Icon.camera}
+                          <b>{slot.label}</b>
+                          <small>Kamerani ochish</small>
+                        </span>
+                      )}
+                      <span className="drop__n">{k + 1}</span>
+                    </button>
                   ))}
                 </div>
               </>
             )}
 
-            {name === 'Rasmlar' && (
-              <div className="wz-photos">
-                {['Mahsulotning o\'zi', 'Yaroqlilik muddati yozilgan joy'].map((label, k) => (
-                  <label key={k} className="drop" data-filled={!!photos[k]}>
-                    <input type="file" accept="image/*" capture="environment" onChange={(e) => pick(k, e.target.files?.[0])} />
-                    {photos[k] ? (
-                      <motion.img src={photos[k]!} alt={label} initial={{ scale: 1.1, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} />
-                    ) : (
-                      <span className="drop__hint">
-                        {Icon.camera}
-                        <b>{label}</b>
-                        <small>Bosing yoki rasmni tashlang</small>
-                      </span>
-                    )}
-                    <span className="drop__n">{k + 1}</span>
-                  </label>
-                ))}
-              </div>
-            )}
-
-            {name === "Ma'lumot" && (
+            {name === 'Mahsulot' && (
               <div className="form">
                 <label>
                   <span>Mahsulot nomi *</span>
@@ -199,10 +223,11 @@ export default function ReportWizard({ mode = 'web', initialStore, onDone }: Pro
                     </select>
                   </label>
                   <label>
-                    <span>Yaroqlilik muddati *</span>
-                    <input type="date" max={todayIso()} value={d.expiredOn} onChange={(e) => setD({ ...d, expiredOn: e.target.value })} />
+                    <span>Yaroqlilik muddati (qadoqdagi sana) *</span>
+                    <input type="date" max={localIso()} value={d.expiredOn} onChange={(e) => setD({ ...d, expiredOn: e.target.value })} />
                   </label>
                 </div>
+                <Overdue days={overdue} expiredOn={d.expiredOn} />
                 <label>
                   <span>Izoh</span>
                   <textarea rows={3} value={d.note} onChange={(e) => setD({ ...d, note: e.target.value })} placeholder="Qayerda turgan edi, nechta dona…" maxLength={300} />
@@ -217,20 +242,19 @@ export default function ReportWizard({ mode = 'web', initialStore, onDone }: Pro
               </div>
             )}
 
-            {name === 'Tasdiqlash' && store && (
+            {name === 'Tasdiqlash' && (
               <div className="receipt">
-                <div className="receipt__head mono">SHIKOYAT · {fmtDate(new Date().toISOString())}</div>
-                <Row k="Do'kon" v={store.name} />
-                <Row k="Manzil" v={store.address} />
+                <div className="receipt__head mono">SHIKOYAT · {new Date().toLocaleString('ru-RU').slice(0, 17)}</div>
+                <Row k="Do'kon" v={(storeName ?? '—') + (newStore ? ' (yangi)' : '')} />
+                <Row k="Manzil" v={newStore ? newStore.address || `${newStore.lat.toFixed(5)}, ${newStore.lng.toFixed(5)}` : store?.address ?? '—'} />
                 <Row k="Mahsulot" v={d.product} />
                 <Row k="Kategoriya" v={d.category} />
-                <Row k="Yaroqli edi" v={d.expiredOn ? fmtDate(d.expiredOn) : '—'} accent />
+                <Row k="Yaroqli edi" v={d.expiredOn ? fmtDate(d.expiredOn) : '—'} />
+                <Row k="Muddati o'tgan" v={`${overdue} kun`} accent />
+                <Row k="Yuborish vaqti" v="hozir (avtomatik)" />
+                <Row k="Sizning joyingiz" v={geo.pos ? `${geo.pos[0].toFixed(4)}, ${geo.pos[1].toFixed(4)}` : "aniqlanmadi"} />
                 {d.note && <Row k="Izoh" v={d.note} />}
-                {mode === 'web' && (
-                  <div className="receipt__photos">
-                    {photos.map((p, i) => p && <img key={i} src={p} alt="" />)}
-                  </div>
-                )}
+                <div className="receipt__photos">{shots.map((p, i) => p && <img key={i} src={p.dataUrl} alt="" />)}</div>
                 <div className="receipt__foot mono">* yolg'on xabar uchun hisob bloklanadi</div>
               </div>
             )}
@@ -246,28 +270,51 @@ export default function ReportWizard({ mode = 'web', initialStore, onDone }: Pro
         </AnimatePresence>
 
         <div className="wz-nav">
-          {step > 0 ? <button type="button" className="btn btn--sm" onClick={() => go(step - 1)}>← Orqaga</button> : <span />}
+          {step > 0 ? <button type="button" className="btn btn--sm" onClick={() => go(step - 1)} disabled={busy}>← Orqaga</button> : <span />}
           {name === 'Tasdiqlash' ? (
-            <button type="button" className="btn btn--alarm" onClick={submit}>{Icon.send} Yuborish</button>
+            <button type="button" className="btn btn--alarm" onClick={submit} disabled={busy}>
+              {busy ? 'Yuborilmoqda…' : <>{Icon.send} Yuborish</>}
+            </button>
           ) : (
             <button type="button" className="btn btn--ink" onClick={next}>Davom etish {Icon.arrow}</button>
           )}
         </div>
       </div>
+
+      <AnimatePresence>
+        {cam !== null && (
+          <CameraCapture
+            label={PHOTO_SLOTS[cam].label}
+            hint={PHOTO_SLOTS[cam].hint}
+            coords={geo.pos}
+            onClose={() => setCam(null)}
+            onCapture={(s) => {
+              setShots((p) => p.map((x, i) => (i === cam ? s : x)));
+              setErr('');
+              // birinchi rasmdan keyin avtomatik ikkinchisiga o'tish
+              setCam(cam === 0 && !shots[1] ? 1 : null);
+            }}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }
 
-function StoreOption({ s, km, active, onClick }: { s: Store; km: number; active: boolean; onClick: () => void }) {
+function Overdue({ days, expiredOn }: { days: number | null; expiredOn: string }) {
+  if (days === null) return <div className="overdue-box overdue-box--empty mono">Sanani kiriting — necha kun o'tgani avtomatik hisoblanadi</div>;
+  const bad = days > 0;
   return (
-    <button type="button" className="srow" aria-current={active} onClick={onClick}>
-      <Grade score={s.trust} size="sm" />
+    <motion.div key={expiredOn} className={`overdue-box ${bad ? '' : 'overdue-box--ok'}`} initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
+      <motion.b className="display" initial={{ y: 10 }} animate={{ y: 0 }}>{bad ? days : 0}</motion.b>
       <span>
-        <div className="srow__name">{s.name}</div>
-        <div className="srow__sub">{kindLabel[s.kind]} · {s.address}</div>
+        {bad ? (
+          <>kun oldin muddati tugagan<br /><small className="mono">bugun {fmtDate(new Date().toISOString())} · yuborilgan vaqt bo'yicha avtomatik</small></>
+        ) : (
+          <>bu mahsulot hali yaroqli<br /><small className="mono">muddati o'tmagan mahsulot uchun shikoyat qabul qilinmaydi</small></>
+        )}
       </span>
-      <span className="srow__km">{fmtKm(km)}</span>
-    </button>
+    </motion.div>
   );
 }
 

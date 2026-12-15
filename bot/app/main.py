@@ -12,6 +12,7 @@ from .antispam import ThrottlingMiddleware
 from .config import load_settings
 from .handlers import admin, common, report, webapp
 from .storage import JsonStorage
+from .web import start_web
 
 
 def build_dispatcher() -> Dispatcher:
@@ -40,7 +41,11 @@ async def main() -> None:
     )
     dp = build_dispatcher()
     logging.info("Bot ishga tushdi. Web App: %s, adminlar: %d", settings.webapp_url or "—", len(settings.admin_ids))
-    await dp.start_polling(bot, db=db, settings=settings)
+    runner = await start_web(bot, db, settings)  # Web App rasmli shikoyatlar uchun
+    try:
+        await dp.start_polling(bot, db=db, settings=settings)
+    finally:
+        await runner.cleanup()
 
 
 if __name__ == "__main__":

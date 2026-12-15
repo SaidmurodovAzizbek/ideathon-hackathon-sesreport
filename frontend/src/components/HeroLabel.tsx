@@ -100,7 +100,7 @@ export default function HeroLabel() {
         animate={{ y: [0, -8, 0] }}
         transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}
       >
-        📍 230 m · Chilonzor
+        📍 230 m · Buxoro, Markaz
       </motion.div>
     </motion.div>
   );

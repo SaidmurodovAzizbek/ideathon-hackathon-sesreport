@@ -45,7 +45,7 @@ async def my_reports(message: Message, db: JsonStorage) -> None:
         return
     lines = ["<b>Oxirgi xabarlaringiz:</b>"]
     for r in items:
-        store = find_store(r["store_id"]) or {"name": "?"}
+        store = find_store(r["store_id"], db.stores) or {"name": "?"}
         when = datetime.fromtimestamp(r["created_at"]).strftime("%d.%m %H:%M")
         line = f"#{r['id']} · {escape(r['product'])} · {escape(store['name'])} — {t.STATUS[r['status']]} <i>({when})</i>"
         if r.get("reason"):

@@ -83,3 +83,41 @@ describe('antispam', () => {
     expect(canReport(log, 's1', now).ok).toBe(false);
   });
 });
+
+import { addStore, mergeStores } from '../api/db';
+import { overdueDays } from '../lib/util';
+
+describe('yangi do\'kon va muddat', () => {
+  it('jonli lokatsiya bilan yangi do\'kon qo\'shiladi', () => {
+    const s0 = seed();
+    const [s1, id] = addStore(s0, { name: '  Hamid aka  ', address: '', lat: 39.77, lng: 64.42, kind: 'minimarket' }, new Date(1));
+    const st = s1.stores.find((x) => x.id === id)!;
+    expect(st.name).toBe('Hamid aka');
+    expect(st.custom).toBe(true);
+    expect([st.lat, st.lng]).toEqual([39.77, 64.42]);
+    expect(() => addStore(s0, { name: 'A', address: '', lat: 1, lng: 1, kind: 'minimarket' })).toThrow();
+    expect(() => addStore(s0, { name: 'Yangi', address: '', lat: NaN, lng: 1, kind: 'minimarket' })).toThrow();
+  });
+
+  it('botdan kelgan do\'konlar takrorlanmaydi', () => {
+    const s0 = seed();
+    const extra = { ...s0.stores[0], id: 'u1', custom: true };
+    const s1 = mergeStores(s0, [extra, s0.stores[1]]);
+    expect(s1.stores).toHaveLength(s0.stores.length + 1);
+    expect(mergeStores(s1, [extra])).toBe(s1);
+  });
+
+  it('muddat bugungi sanadan avtomatik hisoblanadi', () => {
+    const today = new Date(2026, 11, 15, 14, 30);
+    expect(overdueDays('2026-12-03', today)).toBe(12);
+    expect(overdueDays('2026-12-15', today)).toBe(0);
+    expect(overdueDays('2026-12-20', today)).toBeLessThan(0);
+  });
+
+  it('demo do\'konlar Buxoroda', () => {
+    for (const s of seed().stores) {
+      expect(Math.abs(s.lat - 39.7676)).toBeLessThan(0.05);
+      expect(Math.abs(s.lng - 64.4231)).toBeLessThan(0.05);
+    }
+  });
+});

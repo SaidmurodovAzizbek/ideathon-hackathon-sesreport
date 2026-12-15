@@ -13,6 +13,7 @@ export interface Store {
   reportsTotal: number;
   reportsVerified: number;
   openHours: string;
+  custom?: boolean; // foydalanuvchi qo'shgan, hali tasdiqlanmagan do'kon
 }
 
 export type ReportStatus = 'pending' | 'verified' | 'rejected';
@@ -32,6 +33,8 @@ export interface Report {
   photos?: string[]; // data URL (demo) — [mahsulot, muddat]
   reply?: { text: string; at: string }; // do'kon javobi
   rejectReason?: string;
+  lat?: number; // xabar yuborilgan joy (jonli lokatsiya)
+  lng?: number;
 }
 
 export interface Promo {

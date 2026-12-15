@@ -37,6 +37,7 @@ def stores_kb(pairs: list[tuple[dict, float]]) -> InlineKeyboardMarkup:
     b = InlineKeyboardBuilder()
     for s, km in pairs:
         b.button(text=f"[{grade(s['trust'])}] {s['name']} · {fmt_km(km)}", callback_data=f"store:{s['id']}")
+    b.button(text="➕ Do'kon ro'yxatda yo'q — shu joyda yangi", callback_data="store:new")
     b.adjust(1)
     return b.as_markup()
 

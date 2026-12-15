@@ -8,15 +8,26 @@ def test_haversine_known_distance():
 
 
 def test_nearest_sorted_and_limited():
-    pairs = nearest(41.2856, 69.2035, limit=3)  # Oila Savdo yonida
+    pairs = nearest(39.7661, 64.4302, limit=3)  # Buxoro, Oila Savdo yonida
     assert len(pairs) == 3
     assert pairs[0][0]["id"] == "s2"
     assert [p[1] for p in pairs] == sorted(p[1] for p in pairs)
 
 
 def test_nearest_falls_back_when_far_away():
-    pairs = nearest(40.0, 64.0, limit=2, max_km=1)  # Buxoro — yaqinda do'kon yo'q
+    pairs = nearest(41.31, 69.28, limit=2, max_km=1)  # Toshkent — yaqinda demo do'kon yo'q
     assert len(pairs) == 2
+
+
+def test_demo_stores_are_in_bukhara():
+    for s in load_stores():
+        assert haversine_km(39.7676, 64.4231, s["lat"], s["lng"]) < 5, s["name"]
+
+
+def test_custom_stores_are_found():
+    extra = [{"id": "u1", "name": "Yangi", "lat": 39.77, "lng": 64.42, "trust": 80}]
+    assert find_store("u1", extra)["name"] == "Yangi"
+    assert nearest(39.77, 64.42, stores=[*load_stores(), *extra])[0][0]["id"] == "u1"
 
 
 def test_stores_loaded_and_find():
