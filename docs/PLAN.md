@@ -43,43 +43,38 @@
 
 ## 3. Bosqichlar
 
-### 1-bosqich — Frontend (website) ✅ boshlandi
-- [x] Loyiha skeleti (Vite + React + TS), dizayn tizimi (o'ziga xos "chek/etiketka" uslubi)
-- [x] Bosh sahifa: hero, animatsiyali statistika, qanday ishlaydi, top/past do'konlar
-- [x] Xarita sahifasi: yaqin do'konlar, ishonch darajasi bo'yicha rangli markerlar, ro'yxat + filtr
-- [x] Do'kon sahifasi: ishonch balli, shikoyatlar tarixi, aksiyalar
-- [x] Shikoyatlar lentasi (feed)
-- [x] Aksiyalar sahifasi
-- [ ] Hozircha mock ma'lumotlar (`src/api`) — 2-bosqichda FastAPI ga ulanadi
+> Hozirgi qaror: **backend keyinroq**. Demo uchun hamma narsa backendsiz ishlaydi —
+> sayt holatini brauzerda (`frontend/src/api/db.ts`, localStorage), bot esa JSON faylda saqlaydi.
 
-### 2-bosqich — Backend (FastAPI)
-- [ ] Docker Compose: postgres+postgis, redis, minio
-- [ ] Modellar + Alembic migratsiyalar: stores, reports, report_photos, promos, users, store_owners
-- [ ] Endpointlar:
-  - `GET /stores/nearby?lat&lng&radius` · `GET /stores/{id}`
-  - `GET /reports` (feed, filtr) · `POST /reports` (multipart, rasm bilan)
-  - `GET /promos` · `POST /promos` (do'kon egasi)
-  - `POST /moderation/reports/{id}/verify|reject`
-- [ ] Trust score hisoblash servisi (shikoyat holati o'zgarganda qayta hisoblash)
-- [ ] Auth: Telegram login (initData tekshiruvi) — web va bot uchun bitta mexanizm
-- [ ] Rasm yuklash, EXIF orqali sana/joyni tekshirish, takroriy rasm (hash) aniqlash
+### 1-bosqich — Frontend (website) ✅
+- [x] Dizayn tizimi ("etiketka/chek" uslubi), animatsiyalar (Framer Motion)
+- [x] Bosh sahifa, xarita, do'kon sahifasi, shikoyatlar lentasi, aksiyalar
+- [x] Demo baza: admin qarori, do'kon javobi, yangi aksiya — darhol barcha sahifalarda
+- [x] Saytdan shikoyat yuborish: 4 qadamli forma (do'kon → 2 rasm → ma'lumot → tasdiqlash)
 
-### 3-bosqich — Telegram bot + Web App
-- [ ] `/start`, til tanlash (uz/ru)
-- [ ] Shikoyat oqimi (FSM): lokatsiya → yaqin do'konni tanlash → mahsulot rasmi →
-      muddat yozilgan joy rasmi → mahsulot nomi/izoh → tasdiqlash
-- [ ] Web App: xarita va do'kon kartasi bot ichida (Telegram theme ranglari bilan)
-- [ ] Bildirishnomalar: shikoyat holati o'zgarganda foydalanuvchiga xabar
-- [ ] Do'kon egalari uchun: aksiya qo'shish, shikoyatga javob
+### 2-bosqich — Telegram bot + Web App ✅ (demo)
+- [x] aiogram 3: `/start`, menyu, `/help`, `/cancel`, `/my`
+- [x] Shikoyat oqimi (FSM): lokatsiya → yaqin do'kon → mahsulot rasmi → muddat rasmi → nom → sana → tasdiqlash
+- [x] Web App (`/tg`): xarita, do'kon kartasi (bottom sheet), aksiyalar, xabar formasi →
+      `sendData` → bot rasmlarni so'raydi
+- [x] Adminlarga bildirishnoma, inline tasdiqlash/rad etish (sabab bilan), foydalanuvchiga natija
+- [ ] Til tanlash (uz/ru)
 
-### 4-bosqich — Moderatsiya va do'kon kabineti
-- [ ] Admin panel: shikoyatlarni tasdiqlash/rad etish
-- [ ] Do'kon egasi kabineti: profilni tasdiqlash, aksiyalar, statistika
+### 3-bosqich — Moderatsiya va do'kon kabineti ✅ (demo)
+- [x] `/admin`: navbat, tasdiqlash/rad etish, ishonch baliga ta'sirni oldindan ko'rsatish, A/R tezkor tugmalar
+- [x] `/cabinet`: shikoyatlarga javob (+1 ball), aksiya qo'shish jonli ko'rinish bilan (+2 ball), o'chirish
+- [ ] Haqiqiy autentifikatsiya (Telegram login) — backend bilan
 
-### 5-bosqich — Sifat va ishga tushirish
-- [ ] Testlar (pytest, vitest), CI
-- [ ] Spamga qarshi: rate limit, bitta foydalanuvchi — bitta do'kon/kun cheklovi
-- [ ] Deploy (VPS + Nginx + HTTPS)
+### 4-bosqich — Sifat, himoya, deploy ✅
+- [x] Testlar: vitest (ishonch balli, antispam, util), pytest (geo, sana, antispam, saqlash, Web App ma'lumoti)
+- [x] Antispam: bir do'konga kuniga 1 ta / jami 5 ta, takroriy rasm (file_unique_id), tezlik cheklovi
+      (middleware), honeypot va "juda tez to'ldirish" tekshiruvi (sayt)
+- [x] Docker (nginx + bot), docker-compose, GitHub Actions CI
+- [ ] Serverga joylash (HTTPS domen kerak — Web App uchun majburiy)
+
+### 5-bosqich — Backend (FastAPI) ⏸ keyinroq
+- [ ] PostgreSQL + PostGIS, MinIO, Alembic
+- [ ] `db.ts` va `bot/app/storage.py` ni API chaqiruvlariga almashtirish (interfeyslar tayyor)
 
 ## 4. Papkalar
 
@@ -87,6 +82,7 @@
 sesreport/
 ├── docs/PLAN.md
 ├── frontend/        # website (1-bosqich)
-├── backend/         # FastAPI (2-bosqich)
-└── bot/             # aiogram bot (3-bosqich)
+├── bot/             # aiogram 3 bot
+├── backend/         # FastAPI (keyinroq)
+└── docker-compose.yml
 ```

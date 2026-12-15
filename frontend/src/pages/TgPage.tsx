@@ -18,6 +18,7 @@ export default function TgPage() {
   const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(location.search).get('tab') as Tab) || 'near');
   const [me, setMe] = useState<[number, number] | null>(null);
   const [open, setOpen] = useState<Store | null>(null);
+  const [reportStore, setReportStore] = useState<string | undefined>();
 
   useEffect(() => {
     loadTelegram().then((w) => {
@@ -91,8 +92,9 @@ export default function TgPage() {
             <>
               <h2 className="tgapp__h">Xabar berish</h2>
               <ReportWizard
+                key={reportStore ?? 'none'}
                 mode="tg"
-                initialStore={open?.id}
+                initialStore={reportStore}
                 onDone={(d) => {
                   tg?.HapticFeedback?.notificationOccurred('success');
                   // Faqat klaviatura tugmasidan ochilgan Web App'da sendData ishlaydi → bot rasmlarni so'raydi
@@ -133,7 +135,7 @@ export default function TgPage() {
                 <div><b>{reports.filter((r) => r.storeId === open.id && r.status === 'pending').length}</b><span>tekshiruvda</span></div>
                 <div><b>{promos.filter((p) => p.storeId === open.id).length}</b><span>aksiya</span></div>
               </div>
-              <button className="btn btn--alarm" style={{ width: '100%', justifyContent: 'center' }} onClick={() => { setTab('report'); setTimeout(() => setOpen(null), 50); }}>
+              <button className="btn btn--alarm" style={{ width: '100%', justifyContent: 'center' }} onClick={() => { setReportStore(open.id); setTab('report'); setOpen(null); }}>
                 {Icon.send} Shu do'kon haqida xabar berish
               </button>
             </motion.div>

@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { sortByDate, useDB, type ReportStatus } from '../api';
 import { Page } from '../components/bits';
 import { ReportCard } from '../components/cards';
@@ -14,14 +14,10 @@ export default function ReportsPage() {
   const [st, setSt] = useState<(typeof tabs)[number]>('all');
   const [q, setQ] = useState('');
 
-  const list = useMemo(
-    () =>
-      data.filter((r) => {
-        const s = storeById(r.storeId);
-        return (st === 'all' || r.status === st) && `${r.product} ${r.category} ${s?.name ?? ''}`.toLowerCase().includes(q.toLowerCase());
-      }),
-    [data, st, q],
-  );
+  const list = data.filter((r) => {
+    const s = storeById(r.storeId);
+    return (st === 'all' || r.status === st) && `${r.product} ${r.category} ${s?.name ?? ''}`.toLowerCase().includes(q.toLowerCase());
+  });
 
   return (
     <Page>

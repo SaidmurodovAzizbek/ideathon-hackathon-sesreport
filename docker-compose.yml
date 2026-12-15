@@ -1,0 +1,23 @@
+# Demo deploy: sayt (nginx) + Telegram bot.
+#   cp bot/.env.example bot/.env   # BOT_TOKEN, WEBAPP_URL, ADMIN_IDS
+#   docker compose up -d --build
+# WEBAPP_URL — sayt joylashgan HTTPS domen (Telegram Web App faqat HTTPS bilan ishlaydi).
+services:
+  web:
+    build:
+      context: ./frontend
+      args:
+        VITE_TG_BOT_URL: ${VITE_TG_BOT_URL:-https://t.me/}
+    ports:
+      - "8080:80"
+    restart: unless-stopped
+
+  bot:
+    build: ./bot
+    env_file: ./bot/.env
+    volumes:
+      - bot-data:/bot/data
+    restart: unless-stopped
+
+volumes:
+  bot-data:
