@@ -1,9 +1,9 @@
 import { motion, useScroll, useTransform } from 'framer-motion';
 import { useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { sortByDate, useDB } from '../api';
+import { sortByDate, useDB, type Promo } from '../api';
 import { Counter, Grade, Icon, Page, Reveal } from '../components/bits';
-import { PromoCard, ReportCard } from '../components/cards';
+import { ProductCard, PromoCard, ReportCard } from '../components/cards';
 import HeroLabel from '../components/HeroLabel';
 import TelegramDemo from '../components/TelegramDemo';
 import { BOT_URL } from '../lib/config';
@@ -14,14 +14,24 @@ const lineAnim = {
   show: (i: number) => ({ y: '0%', transition: { delay: 0.1 + i * 0.12, duration: 0.8, ease: [0.2, 0.8, 0.2, 1] as const } }),
 };
 
-export default function Home() {
+export default function Home({
+  onOpenCart,
+  onQuickPromo,
+}: {
+  onOpenCart?: (storeId?: string) => void;
+  onQuickPromo?: (promo: Promo) => void;
+}) {
   const db = useDB();
-  const { stores, promos } = db;
+  const { stores, promos, products } = db;
   const reports = sortByDate(db.reports);
   const verified = reports.filter((r) => r.status === 'verified').length;
   const sorted = [...stores].sort((a, b) => b.trust - a.trust);
   const best = sorted.slice(0, 5);
   const worst = sorted.slice(-5).reverse();
+  const featuredProducts = products
+    .filter((p) => p.status === 'active')
+    .sort((a, b) => Number(Boolean(b.marketPlus)) - Number(Boolean(a.marketPlus)))
+    .slice(0, 4);
 
   const stepsRef = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({ target: stepsRef, offset: ['start end', 'end start'] });
@@ -33,7 +43,7 @@ export default function Home() {
         <div className="wrap hero__grid">
           <div>
             <motion.span className="eyebrow" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>
-              <span className="dot" /> Bugun {reports.filter((r) => Date.now() - +new Date(r.reportedAt) < 86_400_000).length} ta yangi shikoyat
+              <span className="dot" /> Sifat nazorati + Click & Collect mahalliy marketpleys
             </motion.span>
             <motion.h1 initial="hidden" animate="show" style={{ marginTop: 24 }}>
               <span className="line"><motion.span variants={lineAnim} custom={0}>Muddati</motion.span></span>
@@ -54,15 +64,15 @@ export default function Home() {
                 </motion.span>
               </span>
               <span className="line"><motion.span variants={lineAnim} custom={2} className="hl">Suratga ol.</motion.span></span>
-              <span className="line"><motion.span variants={lineAnim} custom={3}>Xabar ber.</motion.span></span>
+              <span className="line"><motion.span variants={lineAnim} custom={3}>Yoki bron qil.</motion.span></span>
             </motion.h1>
             <motion.p className="hero__lead" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.8 }}>
-              Do'kon tokchasida muddati o'tgan mahsulotni ko'rdingizmi? Telegram bot orqali rasmini yuboring —
-              biz tekshiramiz, do'konning <b>ishonch darajasi</b> hamma uchun ochiq bo'ladi.
+              Ishonchli mahalliy doʻkonlarning katalogini onlayn koʻring, <b>50% aksiyalarni</b> oldindan bron qilib
+              qoʻying va borib tayyor paketni <b>navbatsiz</b> olib keting.
             </motion.p>
             <motion.div className="hero__cta" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1 }}>
-              <Link className="btn btn--alarm" to="/report">{Icon.send} Xabar berish</Link>
-              <a className="btn" href={BOT_URL} target="_blank" rel="noreferrer">Telegram bot</a>
+              <Link className="btn btn--ink" to="/market">{Icon.bag} Doʻkonlardan bron qilish</Link>
+              <Link className="btn btn--alarm" to="/report">{Icon.send} Shikoyat yuborish</Link>
               <Link className="btn" to="/map">Yaqin do'konlar {Icon.arrow}</Link>
             </motion.div>
           </div>
@@ -73,12 +83,38 @@ export default function Home() {
       <section className="wrap" style={{ marginTop: -24 }}>
         <Reveal>
           <div className="stats">
-            <div className="stat"><div className="stat__n"><Counter to={1284 + reports.length} /></div><div className="stat__l">Shikoyatlar</div></div>
-            <div className="stat"><div className="stat__n" style={{ color: 'var(--alarm)' }}><Counter to={812 + verified} /></div><div className="stat__l">Tasdiqlangan</div></div>
             <div className="stat"><div className="stat__n"><Counter to={340 + stores.length} /></div><div className="stat__l">Do'konlar xaritada</div></div>
-            <div className="stat"><div className="stat__n" style={{ color: 'var(--fresh)' }}><Counter to={96 + promos.length} /></div><div className="stat__l">Faol aksiyalar</div></div>
+            <div className="stat"><div className="stat__n" style={{ color: 'var(--fresh)' }}><Counter to={420 + products.length} /></div><div className="stat__l">Bron uchun tovarlar</div></div>
+            <div className="stat"><div className="stat__n" style={{ color: 'var(--alarm)' }}><Counter to={812 + verified} /></div><div className="stat__l">Sifat tekshiruvlari</div></div>
+            <div className="stat"><div className="stat__n" style={{ color: 'var(--mustard)' }}><Counter to={96 + promos.length} /></div><div className="stat__l">50% gacha aksiyalar</div></div>
           </div>
         </Reveal>
+      </section>
+
+      <section className="section" style={{ paddingBottom: 0 }}>
+        <div className="wrap">
+          <div className="section__head">
+            <Reveal>
+              <span className="mp-badge" style={{ marginBottom: 10 }}>{Icon.bolt} MarketPlus · Oʻzi olib ketish</span>
+              <h2>Oldindan bron.<br /><span style={{ color: 'var(--fresh)' }}>Navbatsiz xarid.</span></h2>
+            </Reveal>
+            <Reveal delay={0.1}>
+              <p className="muted">
+                Yetkazib berishga pul toʻlamang: mahallangizdagi doʻkondan mahsulotlarni savatga yigʻing, soatni belgilang
+                va yoʻl-yoʻlakay tayyor paketni PIN-kod bilan olib keting.
+              </p>
+            </Reveal>
+          </div>
+          <div className="products-grid">
+            {featuredProducts.map((p, i) => (
+              <ProductCard key={p.id} product={p} i={i} onOpenCart={onOpenCart} />
+            ))}
+          </div>
+          <div style={{ marginTop: 28, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+            <Link className="btn btn--ink" to="/market">{Icon.bag} Barcha mahsulotlar va bron {Icon.arrow}</Link>
+            <Link className="btn" to="/cabinet">Doʻkon egasimisiz? Mahsulot qoʻshish →</Link>
+          </div>
+        </div>
       </section>
 
       <section className="section section--ink" style={{ marginTop: 'clamp(64px, 9vw, 120px)', overflow: 'hidden' }} ref={stepsRef}>
@@ -89,9 +125,9 @@ export default function Home() {
           </div>
           <motion.div className="steps" style={{ x: stepsX }}>
             {[
-              { icon: Icon.pin, t: "Do'konni belgilang", d: "Lokatsiya yuboring — bot eng yaqin do'konlarni taklif qiladi." },
-              { icon: Icon.camera, t: 'Ikki surat', d: 'Mahsulotning o\'zi va yaroqlilik muddati yozilgan joyni suratga oling.' },
-              { icon: Icon.shield, t: 'Tekshiruv', d: "Moderator tasdiqlaydi, do'konning ishonch balli qayta hisoblanadi." },
+              { icon: Icon.pin, t: "Do'konni belgilang", d: "Lokatsiya yuboring — platforma eng yaqin ishonchli do'konlarni va bor tovarlarni ko'rsatadi." },
+              { icon: Icon.bag, t: 'Bron yoki Xabar', d: "Mahsulotni borish vaqtingizga bron qiling yoki muddati o'tgan tovarni 2 surat bilan yuboring." },
+              { icon: Icon.shield, t: 'Navbatsiz oling', d: "Do'kon paketni 'TAYYOR' qiladi — 4-xonali PIN bilan navbat kutmay olib ketasiz." },
             ].map((s, i) => (
               <Reveal key={i} delay={i * 0.12} className="step">
                 <motion.span className="step__icon" whileHover={{ rotate: 12, scale: 1.1 }}>{s.icon}</motion.span>
@@ -186,13 +222,15 @@ export default function Home() {
             <Reveal><h2>Halol do'kon —<br />arzon narx</h2></Reveal>
             <Reveal delay={0.1}>
               <p className="muted">
-                Do'konlar muddati yaqinlashgan mahsulotlarni yashirmasdan, chegirma bilan sotishi mumkin.
-                Bu ularga ishonch balli qo'shadi, sizga esa tejash imkonini beradi.
+                Do'konlar muddati yaqinlashgan va 50% chegirmadagi mahsulotlarni yashirmasdan sotishi mumkin.
+                Hozirning oʻzida bron qiling va borib navbatsiz olib keting.
               </p>
             </Reveal>
           </div>
           <div className="promos-grid">
-            {promos.slice(0, 4).map((p, i) => <PromoCard key={p.id} p={p} i={i} />)}
+            {promos.filter((p) => !p.pausedBySub).slice(0, 4).map((p, i) => (
+              <PromoCard key={p.id} p={p} i={i} onReserve={onQuickPromo} />
+            ))}
           </div>
           <div style={{ marginTop: 32 }}><Link className="btn btn--ink" to="/promos">Barcha aksiyalar {Icon.arrow}</Link></div>
         </div>
@@ -202,11 +240,10 @@ export default function Home() {
         <div className="wrap tg">
           <div>
             <Reveal><span className="eyebrow" style={{ color: 'var(--ink)' }}>✈ Telegram bot + Web App</span></Reveal>
-            <Reveal delay={0.05}><h2 style={{ marginTop: 20 }}>Cho'ntagingizdagi<br /><span style={{ color: 'var(--alarm)' }}>SES inspektori</span></h2></Reveal>
+            <Reveal delay={0.05}><h2 style={{ marginTop: 20 }}>Cho'ntagingizdagi<br /><span style={{ color: 'var(--alarm)' }}>SES va Bozor</span></h2></Reveal>
             <Reveal delay={0.1}>
               <p className="muted" style={{ fontSize: 19, maxWidth: 520, margin: '24px 0 32px' }}>
-                Bot ichida xarita, do'kon reytingi va aksiyalar — alohida ilova o'rnatish shart emas.
-                Shikoyatingiz holati o'zgarganda bot sizga xabar beradi.
+                Bot ichida xarita, do'konlar katalogi, oldindan bron qilish va aksiyalar — alohida ilova o'rnatish shart emas.
               </p>
             </Reveal>
             <Reveal delay={0.15}>

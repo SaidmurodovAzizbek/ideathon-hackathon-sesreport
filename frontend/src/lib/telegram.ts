@@ -47,14 +47,25 @@ export type BotReportPayload = {
   lat?: number;
   lng?: number;
   photosTakenAt: string[];
+  videoTakenAt?: string;
 };
 
-/** Send the report with photos to the bot's HTTP endpoint, signed by initData */
-export async function submitToBot(tg: TgWebApp, payload: BotReportPayload, photos: string[]): Promise<{ id: number }> {
+/** Send the report with live photos & optional live video to the bot's HTTP endpoint, signed by initData */
+export async function submitToBot(
+  tg: TgWebApp,
+  payload: BotReportPayload,
+  photos: string[],
+  video?: string,
+): Promise<{ id: number }> {
   const fd = new FormData();
   fd.append('initData', tg.initData);
   fd.append('payload', JSON.stringify(payload));
   for (const [i, url] of photos.entries()) fd.append(`photo${i}`, await (await fetch(url)).blob(), `photo${i}.jpg`);
+  if (video) {
+    const vb = await (await fetch(video)).blob();
+    const ext = vb.type.includes('mp4') ? 'mp4' : 'webm';
+    fd.append('video0', vb, `video0.${ext}`);
+  }
   let res: Response;
   try {
     res = await fetch('/api/webapp/report', { method: 'POST', body: fd });

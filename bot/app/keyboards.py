@@ -13,9 +13,11 @@ from .geo import fmt_km, grade
 
 
 def main_menu(settings: Settings) -> ReplyKeyboardMarkup:
-    rows = [[KeyboardButton(text=t.BTN_REPORT)]]
+    rows = [
+        [KeyboardButton(text=t.BTN_MARKET), KeyboardButton(text=t.BTN_ORDERS)],
+        [KeyboardButton(text=t.BTN_SELLER), KeyboardButton(text=t.BTN_REPORT)],
+    ]
     if settings.webapp_enabled:
-        # only keyboard-button Web Apps can use sendData
         rows.append([KeyboardButton(text=t.BTN_WEBAPP, web_app=WebAppInfo(url=f"{settings.webapp_url}/tg"))])
     rows.append([KeyboardButton(text=t.BTN_MY), KeyboardButton(text=t.BTN_HELP)])
     return ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True)
@@ -78,5 +80,11 @@ def webapp_inline(settings: Settings) -> InlineKeyboardMarkup | None:
     if not settings.webapp_enabled:
         return None
     return InlineKeyboardMarkup(
-        inline_keyboard=[[InlineKeyboardButton(text="🗺 Web App'ni ochish", web_app=WebAppInfo(url=f"{settings.webapp_url}/tg"))]]
+        inline_keyboard=[
+            [InlineKeyboardButton(text="📱 Mini App (Xarita · Bron · Aksiya)", web_app=WebAppInfo(url=f"{settings.webapp_url}/tg"))],
+            [
+                InlineKeyboardButton(text="🛍 Web Bozor", web_app=WebAppInfo(url=f"{settings.webapp_url}/market")),
+                InlineKeyboardButton(text="🏪 Web Kabinet", web_app=WebAppInfo(url=f"{settings.webapp_url}/cabinet")),
+            ],
+        ]
     )

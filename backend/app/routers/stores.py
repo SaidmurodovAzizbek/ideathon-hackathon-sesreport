@@ -5,8 +5,8 @@ from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import or_, select
 
 from ..db import utcnow
-from ..models import Promo, Report, Store
-from ..schemas import PromoOut, ReportOut, StoreNear, StoreOut
+from ..models import Product, Promo, Report, Store
+from ..schemas import ProductOut, PromoOut, ReportOut, StoreNear, StoreOut
 from ..security import DbDep
 from ..trust import grade
 
@@ -63,5 +63,20 @@ def store_reports(store_id: str, db: DbDep):
 @router.get("/{store_id}/promos", response_model=list[PromoOut])
 def store_promos(store_id: str, db: DbDep):
     get_store(db, store_id)
-    stmt = select(Promo).where(Promo.store_id == store_id, Promo.ends_at > utcnow()).order_by(Promo.ends_at)
+    stmt = (
+        select(Promo)
+        .where(Promo.store_id == store_id, Promo.ends_at > utcnow(), Promo.paused_by_sub.is_(False))
+        .order_by(Promo.ends_at)
+    )
+    return db.scalars(stmt).all()
+
+
+@router.get("/{store_id}/products", response_model=list[ProductOut])
+def store_products(store_id: str, db: DbDep):
+    get_store(db, store_id)
+    stmt = (
+        select(Product)
+        .where(Product.store_id == store_id, Product.status == "active")
+        .order_by(Product.market_plus.desc(), Product.id.desc())
+    )
     return db.scalars(stmt).all()

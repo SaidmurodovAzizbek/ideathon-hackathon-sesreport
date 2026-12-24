@@ -53,6 +53,11 @@ async def send_card(bot: Bot, chat_id: int, r: dict, extra=()) -> None:
     media = [InputMediaPhoto(media=fid) for fid in r.get("photos", [])[:2]]
     if media:
         await bot.send_media_group(chat_id, media)
+    if vid := r.get("video"):
+        if r.get("video_type") == "video_note":
+            await bot.send_video_note(chat_id, vid)
+        else:
+            await bot.send_video(chat_id, vid, caption="🎥 Jonli video dalil")
     await bot.send_message(chat_id, card(r, extra), reply_markup=moderation_kb(r["id"]), disable_web_page_preview=True)
 
 

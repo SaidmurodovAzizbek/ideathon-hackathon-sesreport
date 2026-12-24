@@ -1,4 +1,4 @@
-import type { Promo, Report, Store } from './types';
+import type { Product, Promo, Report, Reservation, Store, Subscription } from './types';
 
 // Fictional stores, demo only.
 const DAY = 86_400_000;
@@ -6,6 +6,7 @@ const now = Date.now();
 const daysAgo = (d: number, h = 0) => new Date(now - d * DAY - h * 3_600_000).toISOString();
 const dateOnly = (d: number) => daysAgo(d).slice(0, 10);
 const hoursAhead = (h: number) => new Date(now + h * 3_600_000).toISOString();
+const daysAhead = (d: number) => new Date(now + d * DAY).toISOString();
 
 export const stores: Store[] = [
   { id: 's1', name: 'Bodom Market', kind: 'supermarket', address: "Mustaqillik ko'chasi, 12", district: 'Markaz', lat: 39.7702, lng: 64.4268, trust: 92, trend: 3, reportsTotal: 4, reportsVerified: 1, openHours: '08:00–23:00' },
@@ -54,11 +55,103 @@ export const reports: Report[] = [
 ];
 
 export const promos: Promo[] = [
-  { id: 'p1', storeId: 's1', product: 'Yogurt naturalniy 4×120g', oldPrice: 28000, newPrice: 16800, bestBefore: dateOnly(-2), endsAt: hoursAhead(9), qty: 24, tag: 'Muddati yaqin' },
-  { id: 'p2', storeId: 's4', product: 'Somsa non (kechki partiya)', oldPrice: 6000, newPrice: 3000, bestBefore: dateOnly(-1), endsAt: hoursAhead(3), qty: 40, tag: 'Bugun pishgan' },
-  { id: 'p3', storeId: 's12', product: 'Banan 1kg', oldPrice: 24000, newPrice: 15900, bestBefore: dateOnly(-3), endsAt: hoursAhead(20), qty: 35, tag: 'Mevalar' },
-  { id: 'p4', storeId: 's6', product: 'Tovuq filesi 1kg', oldPrice: 52000, newPrice: 41500, bestBefore: dateOnly(-2), endsAt: hoursAhead(14), qty: 12, tag: 'Muddati yaqin' },
-  { id: 'p5', storeId: 's9', product: 'Vitamin C 20 tab.', oldPrice: 45000, newPrice: 31500, bestBefore: dateOnly(-60), endsAt: hoursAhead(70), qty: 18, tag: 'Dorixona' },
-  { id: 'p6', storeId: 's3', product: 'Tort "Medoviy" 1kg', oldPrice: 95000, newPrice: 57000, bestBefore: dateOnly(-1), endsAt: hoursAhead(6), qty: 5, tag: 'Shirinliklar' },
-  { id: 'p7', storeId: 's8', product: 'Sut 3.2% 1L', oldPrice: 14000, newPrice: 10500, bestBefore: dateOnly(-3), endsAt: hoursAhead(30), qty: 60, tag: 'Muddati yaqin' },
+  { id: 'p1', storeId: 's1', product: 'Yogurt naturalniy 4×120g', oldPrice: 28000, newPrice: 14000, bestBefore: dateOnly(-2), endsAt: hoursAhead(9), qty: 24, tag: 'Muddati yaqin', marketPlus: true, billingSource: 'subscription' },
+  { id: 'p2', storeId: 's4', product: 'Somsa non (kechki partiya)', oldPrice: 6000, newPrice: 3000, bestBefore: dateOnly(-1), endsAt: hoursAhead(3), qty: 40, tag: 'Bugun pishgan', marketPlus: true, billingSource: 'subscription' },
+  { id: 'p3', storeId: 's12', product: 'Banan 1kg', oldPrice: 24000, newPrice: 15900, bestBefore: dateOnly(-3), endsAt: hoursAhead(20), qty: 35, tag: 'Mevalar', billingSource: 'standard' },
+  { id: 'p4', storeId: 's6', product: 'Tovuq filesi 1kg', oldPrice: 52000, newPrice: 41500, bestBefore: dateOnly(-2), endsAt: hoursAhead(14), qty: 12, tag: 'Muddati yaqin', billingSource: 'standard' },
+  { id: 'p5', storeId: 's9', product: 'Vitamin C 20 tab.', oldPrice: 45000, newPrice: 31500, bestBefore: dateOnly(-60), endsAt: hoursAhead(70), qty: 18, tag: 'Dorixona', billingSource: 'standard' },
+  { id: 'p6', storeId: 's3', product: 'Tort "Medoviy" 1kg', oldPrice: 95000, newPrice: 47500, bestBefore: dateOnly(-1), endsAt: hoursAhead(6), qty: 5, tag: 'Shirinliklar', marketPlus: true, billingSource: 'pay_per_post' },
+  { id: 'p7', storeId: 's8', product: 'Sut 3.2% 1L', oldPrice: 14000, newPrice: 10500, bestBefore: dateOnly(-3), endsAt: hoursAhead(30), qty: 60, tag: 'Muddati yaqin', billingSource: 'standard' },
+];
+
+export const subscriptions: Subscription[] = [
+  { storeId: 's1', plan: 'monthly_pro', pricePaid: 149000, startedAt: daysAgo(12), endsAt: daysAhead(18), status: 'active' },
+  { storeId: 's4', plan: 'monthly_pro', pricePaid: 149000, startedAt: daysAgo(5), endsAt: daysAhead(25), status: 'active' },
+  { storeId: 's12', plan: 'monthly_pro', pricePaid: 149000, startedAt: daysAgo(20), endsAt: daysAhead(10), status: 'active' },
+];
+
+export const products: Product[] = [
+  { id: 'prd1', storeId: 's1', name: 'Yogurt naturalniy 4×120g', category: 'Sut mahsulotlari', price: 28000, salePrice: 14000, saleEndsAt: hoursAhead(9), stockQty: 24, reservedQty: 2, unit: 'dona', tone: tones[0], marketPlus: true, billingSource: 'subscription', status: 'active', createdAt: daysAgo(2) },
+  { id: 'prd2', storeId: 's1', name: 'Pishloq "Gollandskiy" 300g', category: 'Sut mahsulotlari', price: 42000, stockQty: 15, reservedQty: 1, unit: 'dona', tone: tones[4], billingSource: 'subscription', status: 'active', createdAt: daysAgo(3) },
+  { id: 'prd3', storeId: 's1', name: 'Olma "Golden" saralangan', category: 'Meva-sabzavot', price: 18000, salePrice: 14000, saleEndsAt: hoursAhead(18), stockQty: 30, reservedQty: 0, unit: 'kg', tone: tones[1], billingSource: 'subscription', status: 'active', createdAt: daysAgo(1) },
+  { id: 'prd4', storeId: 's1', name: 'Kungaboqar yog\'i 1L', category: 'Oziq-ovqat', price: 23000, stockQty: 20, reservedQty: 0, unit: 'litr', tone: tones[4], billingSource: 'subscription', status: 'active', createdAt: daysAgo(4) },
+  { id: 'prd5', storeId: 's4', name: 'Issiq tandir non (kechki aksiya)', category: 'Non va pishiriq', price: 6000, salePrice: 3000, saleEndsAt: hoursAhead(4), stockQty: 40, reservedQty: 4, unit: 'dona', tone: tones[0], marketPlus: true, billingSource: 'subscription', status: 'active', createdAt: daysAgo(0, 2) },
+  { id: 'prd6', storeId: 's4', name: 'Qatlama patir (sariyog\'li)', category: 'Non va pishiriq', price: 12000, stockQty: 18, reservedQty: 2, unit: 'dona', tone: tones[2], billingSource: 'subscription', status: 'active', createdAt: daysAgo(1) },
+  { id: 'prd7', storeId: 's5', name: 'Sut "Musaffo" 3.2% 1L', category: 'Sut mahsulotlari', price: 15000, stockQty: 16, reservedQty: 2, unit: 'dona', tone: tones[5], billingSource: 'standard', status: 'active', createdAt: daysAgo(2) },
+  { id: 'prd8', storeId: 's5', name: 'Tuxum (10 dona qadoqda)', category: 'Oziq-ovqat', price: 19000, stockQty: 22, reservedQty: 1, unit: 'dona', tone: tones[4], billingSource: 'standard', status: 'active', createdAt: daysAgo(1) },
+  { id: 'prd9', storeId: 's5', name: 'Shokoladli pechenye 400g', category: 'Shirinliklar', price: 26000, salePrice: 13000, saleEndsAt: hoursAhead(8), stockQty: 10, reservedQty: 1, unit: 'dona', tone: tones[2], marketPlus: true, billingSource: 'pay_per_post', status: 'active', createdAt: daysAgo(0, 5) },
+  { id: 'prd10', storeId: 's5', name: 'Mineral suv "Hydrolife" 1.5L', category: 'Ichimliklar', price: 6500, stockQty: 35, reservedQty: 0, unit: 'dona', tone: tones[5], billingSource: 'standard', status: 'active', createdAt: daysAgo(3) },
+  { id: 'prd11', storeId: 's3', name: 'Tort "Medoviy" 1kg', category: 'Shirinliklar', price: 95000, salePrice: 47500, saleEndsAt: hoursAhead(6), stockQty: 6, reservedQty: 1, unit: 'dona', tone: tones[2], marketPlus: true, billingSource: 'pay_per_post', status: 'active', createdAt: daysAgo(0, 4) },
+  { id: 'prd12', storeId: 's3', name: 'Qora choy "Tess" 100 pak.', category: 'Ichimliklar', price: 38000, stockQty: 14, reservedQty: 0, unit: 'dona', tone: tones[3], billingSource: 'standard', status: 'active', createdAt: daysAgo(4) },
+  { id: 'prd13', storeId: 's6', name: 'Tovuq filesi (muzlatilmagan)', category: "Go'sht mahsulotlari", price: 54000, salePrice: 27000, saleEndsAt: hoursAhead(10), stockQty: 12, reservedQty: 0, unit: 'kg', tone: tones[2], marketPlus: true, billingSource: 'pay_per_post', status: 'active', createdAt: daysAgo(1) },
+  { id: 'prd14', storeId: 's9', name: 'Vitamin C + Zn 20 tab.', category: 'Dorixona', price: 45000, salePrice: 31500, saleEndsAt: hoursAhead(48), stockQty: 18, reservedQty: 0, unit: 'dona', tone: tones[1], billingSource: 'standard', status: 'active', createdAt: daysAgo(5) },
+  { id: 'prd15', storeId: 's12', name: 'Banan Ekvador', category: 'Meva-sabzavot', price: 24000, salePrice: 12000, saleEndsAt: hoursAhead(12), stockQty: 35, reservedQty: 0, unit: 'kg', tone: tones[4], marketPlus: true, billingSource: 'subscription', status: 'active', createdAt: daysAgo(0, 3) },
+  { id: 'prd16', storeId: 's12', name: 'Guruch "Lazer" Xorazm', category: 'Oziq-ovqat', price: 32000, stockQty: 50, reservedQty: 0, unit: 'kg', tone: tones[0], billingSource: 'subscription', status: 'active', createdAt: daysAgo(2) },
+];
+
+export const reservations: Reservation[] = [
+  {
+    id: 'res1',
+    code: '4829',
+    storeId: 's5',
+    customerName: 'Sardor Rahimov',
+    customerPhone: '+998 90 345 12 89',
+    note: 'Soat 17:00 da ishdan qaytayotib kiraman, paketda tayyor tursin.',
+    pickupSlot: '17:00',
+    pickupAt: hoursAhead(2),
+    expiresAt: hoursAhead(2.75),
+    items: [
+      { productId: 'prd7', name: 'Sut "Musaffo" 3.2% 1L', qty: 2, unit: 'dona', unitPrice: 15000, originalPrice: 15000 },
+      { productId: 'prd8', name: 'Tuxum (10 dona qadoqda)', qty: 1, unit: 'dona', unitPrice: 19000, originalPrice: 19000 },
+      { productId: 'prd9', name: 'Shokoladli pechenye 400g', qty: 1, unit: 'dona', unitPrice: 13000, originalPrice: 26000 },
+    ],
+    totalAmount: 62000,
+    savedAmount: 13000,
+    paymentMethod: 'at_pickup',
+    paymentStatus: 'unpaid',
+    status: 'pending',
+    createdAt: daysAgo(0, 1),
+  },
+  {
+    id: 'res2',
+    code: '7310',
+    storeId: 's1',
+    customerName: 'Nilufar Karimova',
+    customerPhone: '+998 93 511 40 22',
+    note: 'Navbatsiz kassa yonidan olaman.',
+    pickupSlot: '16:30',
+    pickupAt: hoursAhead(1),
+    expiresAt: hoursAhead(1.75),
+    items: [
+      { productId: 'prd1', name: 'Yogurt naturalniy 4×120g', qty: 2, unit: 'dona', unitPrice: 14000, originalPrice: 28000 },
+      { productId: 'prd2', name: 'Pishloq "Gollandskiy" 300g', qty: 1, unit: 'dona', unitPrice: 42000, originalPrice: 42000 },
+    ],
+    totalAmount: 70000,
+    savedAmount: 28000,
+    paymentMethod: 'online',
+    paymentStatus: 'paid',
+    status: 'ready',
+    createdAt: daysAgo(0, 2),
+  },
+  {
+    id: 'res3',
+    code: '1954',
+    storeId: 's4',
+    customerName: 'Azamat J.',
+    customerPhone: '+998 91 402 88 15',
+    note: 'Issiqrog\'idan soling iltimos',
+    pickupSlot: '15:00',
+    pickupAt: hoursAhead(0.5),
+    expiresAt: hoursAhead(1.25),
+    items: [
+      { productId: 'prd5', name: 'Issiq tandir non (kechki aksiya)', qty: 4, unit: 'dona', unitPrice: 3000, originalPrice: 6000 },
+      { productId: 'prd6', name: 'Qatlama patir (sariyog\'li)', qty: 2, unit: 'dona', unitPrice: 12000, originalPrice: 12000 },
+    ],
+    totalAmount: 36000,
+    savedAmount: 12000,
+    paymentMethod: 'at_pickup',
+    paymentStatus: 'unpaid',
+    status: 'ready',
+    createdAt: daysAgo(0, 1),
+  },
 ];

@@ -127,3 +127,110 @@ def test_reset_demo(client):
     client.post("/api/reports", data=form(), files=photos())
     assert client.post("/api/admin/reset-demo", headers=ADMIN).status_code == 204
     assert client.get("/api/reports").json()["total"] == 15
+
+
+
+def test_click_and_collect_tariffs_and_reservations(client, owner):
+    # owner fixture is store "s7" (unsubscribed by default)
+    assert client.get("/api/owner/subscription", headers=owner).json() is None
+
+    # 50% discount product without subscription or payPerPostPaid -> 402 Payment Required
+    p50 = {"name": "50% Sut", "category": "Sut", "price": 20000, "salePrice": 10000, "stockQty": 10, "marketPlus": True}
+    assert client.post("/api/owner/products", headers=owner, json=p50).status_code == 402
+
+    # With one-time Pay-per-post payment -> 201 Created
+    paid = client.post("/api/owner/products", headers=owner, json={**p50, "payPerPostPaid": True})
+    assert paid.status_code == 201
+    prod_id = paid.json()["id"]
+    assert paid.json()["discount"] == 50 and paid.json()["billingSource"] == "pay_per_post"
+
+    # Fill up remaining free product slots (limit = 5)
+    for i in range(4):
+        r = client.post("/api/owner/products", headers=owner, json={"name": f"Oddiy {i}", "price": 12000, "stockQty": 5})
+        assert r.status_code == 201
+    assert client.post("/api/owner/products", headers=owner, json={"name": "Limit ortiq", "price": 12000, "stockQty": 5}).status_code == 402
+
+    # Activate monthly PRO subscription -> unlimited products + free 50% discounts
+    sub = client.post("/api/owner/subscription", headers=owner)
+    assert sub.status_code == 201 and sub.json()["status"] == "active"
+    sub_50 = client.post("/api/owner/products", headers=owner, json={"name": "Obuna 50% Non", "price": 8000, "salePrice": 4000, "stockQty": 12})
+    assert sub_50.status_code == 201 and sub_50.json()["billingSource"] == "subscription"
+
+    # Buyer browses MarketPlus & 50% products and places a Click & Collect reservation
+    mp_list = client.get("/api/products", params={"storeId": "s7", "discount50": True}).json()
+    assert len(mp_list) == 2
+
+    res = client.post(
+        "/api/reservations",
+        json={
+            "storeId": "s7",
+            "customerName": "Sardor",
+            "customerPhone": "+998901234567",
+            "pickupSlot": "17:00",
+            "note": "Soat 17:00 da olib ketaman",
+            "paymentMethod": "at_pickup",
+            "items": [{"productId": prod_id, "qty": 3}],
+        },
+    )
+    assert res.status_code == 201, res.text
+    res_data = res.json()
+    res_id = res_data["id"]
+    pin_code = res_data["code"]
+    assert res_data["totalAmount"] == 30000 and res_data["savedAmount"] == 30000
+
+    # Stock is reserved (10 total, 3 reserved -> 7 available)
+    s7_prods = client.get("/api/stores/s7/products").json()
+    target = next(p for p in s7_prods if p["id"] == prod_id)
+    assert target["reservedQty"] == 3 and target["availableQty"] == 7
+
+    # Seller marks order as READY, verifies PIN, and completes handover
+    ready = client.post(f"/api/owner/reservations/{res_id}/ready", headers=owner)
+    assert ready.status_code == 200 and ready.json()["status"] == "ready"
+    assert client.post(f"/api/owner/reservations/{res_id}/complete", headers=owner, json={"code": "0000"}).status_code == 422
+    done = client.post(f"/api/owner/reservations/{res_id}/complete", headers=owner, json={"code": pin_code})
+    assert done.status_code == 200 and done.json()["status"] == "completed" and done.json()["paymentStatus"] == "paid"
+
+    # Physical stock deducted (10 - 3 = 7, reserved = 0)
+    target_after = next(p for p in client.get("/api/stores/s7/products").json() if p["id"] == prod_id)
+    assert target_after["stockQty"] == 7 and target_after["reservedQty"] == 0
+
+    # Edge case: Subscription expires -> pauses excess items & reverts subscription-free 50% promo, keeps pay_per_post 50% promo!
+    client.post("/api/owner/subscription/expire", headers=owner)
+    owner_prods = client.get("/api/owner/products", headers=owner).json()
+    assert sum(1 for p in owner_prods if p["status"] == "active") == 5
+    assert sum(1 for p in owner_prods if p["status"] == "paused_limit") == 1
+    sub_prod = next(p for p in owner_prods if p["id"] == sub_50.json()["id"])
+    paid_prod = next(p for p in owner_prods if p["id"] == prod_id)
+    assert sub_prod["salePrice"] is None
+    assert paid_prod["salePrice"] == 10000
+
+
+def test_overdue_reservation_auto_expires_and_releases_stock(client):
+    prods = client.get("/api/stores/s1/products").json()
+    pid = prods[0]["id"]
+    initial_avail = prods[0]["availableQty"]
+
+    past_pickup = (datetime.now(UTC) - timedelta(hours=2)).isoformat()
+    res = client.post(
+        "/api/reservations",
+        json={
+            "storeId": "s1",
+            "customerName": "Kelmagan Xaridor",
+            "customerPhone": "+998900001122",
+            "pickupSlot": "11:00",
+            "pickupAt": past_pickup,
+            "paymentMethod": "online",
+            "items": [{"productId": pid, "qty": 2}],
+        },
+    )
+    assert res.status_code == 201
+    rid = res.json()["id"]
+
+    exp = client.post("/api/reservations/expire-overdue").json()
+    assert exp["expired"] >= 1
+
+    expired_res = client.get(f"/api/reservations/{rid}").json()
+    assert expired_res["status"] == "expired" and expired_res["paymentStatus"] == "refunded"
+
+    after_avail = next(p for p in client.get("/api/stores/s1/products").json() if p["id"] == pid)["availableQty"]
+    assert after_avail == initial_avail

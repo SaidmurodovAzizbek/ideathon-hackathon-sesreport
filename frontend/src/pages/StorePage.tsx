@@ -3,19 +3,28 @@ import 'leaflet/dist/leaflet.css';
 import { useState } from 'react';
 import { MapContainer, Marker, TileLayer } from 'react-leaflet';
 import { Link, useParams } from 'react-router-dom';
-import { sortByDate, useDB } from '../api';
+import { hasActiveSubscription, sortByDate, useDB, type Promo } from '../api';
 import { Icon, Page, Reveal } from '../components/bits';
-import { PromoCard, ReportCard, TrustGauge } from '../components/cards';
-import { gradeColor, gradeLabel, gradeOf, kindLabel } from '../lib/util';
+import { ProductCard, PromoCard, ReportCard, TrustGauge } from '../components/cards';
 import { ATTR, pinIcon, TILE } from '../lib/map';
+import { gradeColor, gradeLabel, gradeOf, kindLabel } from '../lib/util';
 
-export default function StorePage() {
+export default function StorePage({
+  onOpenCart,
+  onQuickPromo,
+}: {
+  onOpenCart?: (storeId?: string) => void;
+  onQuickPromo?: (promo: Promo) => void;
+}) {
   const { id = '' } = useParams();
-  const db = useDB();
-  const store = db.stores.find((s) => s.id === id);
-  const reports = sortByDate(db.reports.filter((r) => r.storeId === id));
-  const promos = db.promos.filter((p) => p.storeId === id);
-  const [tab, setTab] = useState<'reports' | 'promos'>('reports');
+  const state = useDB();
+  const store = state.stores.find((s) => s.id === id);
+  const products = state.products.filter((p) => p.storeId === id && p.status === 'active');
+  const reports = sortByDate(state.reports.filter((r) => r.storeId === id));
+  const promos = state.promos.filter((p) => p.storeId === id && !p.pausedBySub);
+  const subscribed = store ? hasActiveSubscription(state, store.id) : false;
+  const storeCartQty = state.cart.filter((c) => c.storeId === id).reduce((a, c) => a + c.qty, 0);
+  const [tab, setTab] = useState<'products' | 'promos' | 'reports'>(() => (products.length ? 'products' : 'reports'));
 
   if (!store)
     return (
@@ -33,12 +42,13 @@ export default function StorePage() {
       <div className="wrap">
         <section className="shero">
           <div>
-            <Link to="/map" className="mono muted" style={{ fontSize: 13 }}>← XARITA</Link>
+            <Link to="/market" className="mono muted" style={{ fontSize: 13 }}>← DOʻKONLAR KATALOGI</Link>
             <motion.h1 initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} style={{ marginTop: 14 }}>
               {store.name}
             </motion.h1>
             <div className="shero__meta">
               <span className="chip">{kindLabel[store.kind]}</span>
+              {subscribed && <span className="chip" style={{ background: 'var(--mustard)' }}>★ PRO Obunachi</span>}
               <span className="chip">📍 {store.address}, {store.district}</span>
               <span className="chip">🕘 {store.openHours}</span>
               <motion.span
@@ -55,10 +65,10 @@ export default function StorePage() {
 
         <div className="sstats">
           {[
-            { n: store.reportsTotal, l: 'Jami shikoyat' },
-            { n: store.reportsVerified, l: 'Tasdiqlangan', c: 'var(--alarm)' },
-            { n: `${store.trend > 0 ? '+' : ''}${store.trend}`, l: '30 kunlik trend', c: store.trend < 0 ? 'var(--alarm)' : 'var(--fresh)' },
+            { n: products.length, l: 'Katalog tovarlari', c: 'var(--ink)' },
             { n: promos.length, l: 'Faol aksiya', c: 'var(--fresh)' },
+            { n: store.reportsTotal, l: 'Jami shikoyat' },
+            { n: `${store.trend > 0 ? '+' : ''}${store.trend}`, l: '30 kunlik trend', c: store.trend < 0 ? 'var(--alarm)' : 'var(--fresh)' },
           ].map((s, i) => (
             <Reveal key={s.l} delay={i * 0.06} className="card sstat">
               <b style={{ color: s.c }}>{s.n}</b>
@@ -67,7 +77,7 @@ export default function StorePage() {
           ))}
         </div>
 
-        <div style={{ display: 'grid', gap: 24, gridTemplateColumns: 'minmax(0,1fr)', marginBottom: 48 }}>
+        <div style={{ display: 'grid', gap: 24, gridTemplateColumns: 'minmax(0,1fr)', marginBottom: 40 }}>
           <Reveal className="minimap">
             <MapContainer center={[store.lat, store.lng]} zoom={15} zoomControl={false} scrollWheelZoom={false} dragging={false} style={{ height: '100%' }}>
               <TileLayer url={TILE} attribution={ATTR} />
@@ -78,30 +88,54 @@ export default function StorePage() {
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
           <div className="tabs" role="tablist">
-            {([['reports', `Shikoyatlar (${reports.length})`], ['promos', `Aksiyalar (${promos.length})`]] as const).map(([k, label]) => (
+            {([
+              ['products', `Katalog & Bron (${products.length})`],
+              ['promos', `Aksiyalar (${promos.length})`],
+              ['reports', `Shikoyatlar (${reports.length})`],
+            ] as const).map(([k, label]) => (
               <button key={k} role="tab" className="tab" aria-selected={tab === k} onClick={() => setTab(k)}>
                 {tab === k && <motion.span layoutId="storetab" className="pill" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
                 {label}
               </button>
             ))}
           </div>
-          <Link to={`/report?store=${store.id}`} className="btn btn--alarm btn--sm" style={{ marginBottom: 28 }}>
-            {Icon.send} Bu do'kon haqida xabar berish
-          </Link>
+
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 28 }}>
+            {storeCartQty > 0 && onOpenCart && (
+              <button type="button" className="btn btn--ink btn--sm" onClick={() => onOpenCart(store.id)}>
+                {Icon.bag} Savatni bron qilish ({storeCartQty})
+              </button>
+            )}
+            <Link to={`/report?store=${store.id}`} className="btn btn--alarm btn--sm">
+              {Icon.send} Shikoyat yuborish
+            </Link>
+          </div>
         </div>
 
         <AnimatePresence mode="wait">
           <motion.div key={tab} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -16 }} transition={{ duration: 0.3 }} style={{ paddingBottom: 96 }}>
-            {tab === 'reports' ? (
-              reports.length ? (
-                <div className="reports-grid">{reports.map((r, i) => <ReportCard key={r.id} r={r} i={i} />)}</div>
+            {tab === 'products' ? (
+              products.length ? (
+                <div className="products-grid">
+                  {products.map((p, i) => (
+                    <ProductCard key={p.id} product={p} i={i} onOpenCart={onOpenCart} />
+                  ))}
+                </div>
               ) : (
-                <div className="empty">Bu do'kon bo'yicha shikoyatlar yo'q. 👏</div>
+                <div className="empty">Bu doʻkon hali onlayn katalogga mahsulot kiritmagan.</div>
               )
-            ) : promos.length ? (
-              <div className="promos-grid">{promos.map((p, i) => <PromoCard key={p.id} p={p} i={i} />)}</div>
+            ) : tab === 'promos' ? (
+              promos.length ? (
+                <div className="promos-grid">
+                  {promos.map((p, i) => <PromoCard key={p.id} p={p} i={i} onReserve={onQuickPromo} />)}
+                </div>
+              ) : (
+                <div className="empty">Hozircha aksiyalar yo'q.</div>
+              )
+            ) : reports.length ? (
+              <div className="reports-grid">{reports.map((r, i) => <ReportCard key={r.id} r={r} i={i} />)}</div>
             ) : (
-              <div className="empty">Hozircha aksiyalar yo'q.</div>
+              <div className="empty">Bu do'kon bo'yicha shikoyatlar yo'q. 👏</div>
             )}
           </motion.div>
         </AnimatePresence>

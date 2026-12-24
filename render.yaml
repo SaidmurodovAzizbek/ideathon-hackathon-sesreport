@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: sesreport-market
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      # Render Dashboard -> Environment bo'limida BOT_TOKEN ni kiriting
+      - key: BOT_TOKEN
+        sync: false
+      # Ixtiyoriy: moderator Telegram ID lari (vergul bilan ajratilgan)
+      - key: ADMIN_IDS
+        value: ""
+      # Test/demo uchun 1 (jonli rasm/video majburiy bo'lishi uchun 0)
+      - key: ALLOW_NO_PHOTOS
+        value: "0"
+      # Saytdagi "Telegram bot" tugmalari uchun havola
+      - key: VITE_TG_BOT_URL
+        value: https://t.me/smile_gamessbot
+      # Eslatma: WEBAPP_URL bo'sh qoldirilsa Render o'zining RENDER_EXTERNAL_URL (https://...) manzilini avtomatik oladi

@@ -2,23 +2,28 @@ import { AnimatePresence, motion } from 'framer-motion';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useMemo, useState } from 'react';
 import { MapContainer, Marker, TileLayer } from 'react-leaflet';
-import { db, useDB, type Store } from '../api';
+import { db, useDB, type Promo, type Store } from '../api';
 import { Grade, Icon } from '../components/bits';
-import { PromoCard } from '../components/cards';
+import { ProductCard, PromoCard, ReservationTicket } from '../components/cards';
+import CartDrawer from '../components/CartDrawer';
 import ReportWizard from '../components/ReportWizard';
-import { ATTR, meIcon, pinIcon, CITY_CENTER, TILE } from '../lib/map';
+import { ATTR, CITY_CENTER, meIcon, pinIcon, TILE } from '../lib/map';
 import { insideTelegram, loadTelegram, type TgWebApp } from '../lib/telegram';
 import { fmtKm, gradeLabel, gradeOf, haversineKm, kindLabel } from '../lib/util';
 
-type Tab = 'near' | 'promos' | 'report';
+type Tab = 'near' | 'market' | 'promos' | 'report';
 
 export default function TgPage() {
-  const { stores, promos, reports } = useDB();
+  const { stores, promos, reports, products, cart, reservations } = useDB();
   const [tg, setTg] = useState<TgWebApp | null>(null);
   const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(location.search).get('tab') as Tab) || 'near');
   const [me, setMe] = useState<[number, number] | null>(null);
   const [open, setOpen] = useState<Store | null>(null);
   const [reportStore, setReportStore] = useState<string | undefined>();
+  const [marketStore, setMarketStore] = useState<string>('all');
+  const [cartOpen, setCartOpen] = useState(false);
+  const [cartStore, setCartStore] = useState<string | undefined>();
+  const [quickPromo, setQuickPromo] = useState<Promo | null>(null);
 
   useEffect(() => {
     loadTelegram().then((w) => {
@@ -30,7 +35,6 @@ export default function TgPage() {
       setTg(w);
     });
     navigator.geolocation?.getCurrentPosition((p) => setMe([p.coords.latitude, p.coords.longitude]), () => {}, { timeout: 6000 });
-    // stores users added through the bot
     fetch('/api/stores')
       .then((r) => (r.ok ? r.json() : []))
       .then((l: Store[]) => Array.isArray(l) && db.mergeStores(l))
@@ -41,6 +45,14 @@ export default function TgPage() {
     () => stores.map((s) => ({ s, km: haversineKm(me ?? CITY_CENTER, [s.lat, s.lng]) })).sort((a, b) => a.km - b.km),
     [stores, me],
   );
+
+  const activeProducts = useMemo(
+    () => products.filter((p) => p.status === 'active' && (marketStore === 'all' || p.storeId === marketStore)),
+    [products, marketStore],
+  );
+
+  const cartQty = cart.reduce((a, c) => a + c.qty, 0);
+  const activeReservations = reservations.filter((r) => r.status === 'pending' || r.status === 'ready');
 
   const switchTab = (t: Tab) => {
     tg?.HapticFeedback?.selectionChanged();
@@ -53,10 +65,20 @@ export default function TgPage() {
     <div className="tgapp">
       <header className="tgapp__head">
         <span className="logo__mark" style={{ width: 30, height: 30, fontSize: 12 }}>S!</span>
-        <div>
-          <b>{name ? `Salom, ${name}!` : 'SesReport'}</b>
+        <div style={{ flex: 1 }}>
+          <b>{name ? `Salom, ${name}!` : 'SesReport · Bozor'}</b>
           <div className="mono" style={{ fontSize: 11, color: 'var(--ink-2)' }}>{insideTelegram(tg) ? 'TELEGRAM WEB APP' : 'DEMO · BRAUZERDA'}</div>
         </div>
+        <button
+          type="button"
+          className="btn btn--sm"
+          onClick={() => {
+            setQuickPromo(null);
+            setCartOpen(true);
+          }}
+        >
+          {Icon.bag} {cartQty}
+        </button>
       </header>
 
       <AnimatePresence mode="wait">
@@ -86,10 +108,59 @@ export default function TgPage() {
             </>
           )}
 
+          {tab === 'market' && (
+            <>
+              {activeReservations.length > 0 && (
+                <div style={{ marginBottom: 20 }}>
+                  <h2 className="tgapp__h" style={{ marginTop: 4 }}>Faol bronlarim ({activeReservations.length})</h2>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                    {activeReservations.map((res) => (
+                      <ReservationTicket key={res.id} res={res} mode="buyer" />
+                    ))}
+                  </div>
+                </div>
+              )}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, margin: '8px 0 14px' }}>
+                <h2 className="tgapp__h" style={{ margin: 0 }}>Katalog</h2>
+                <select className="chip" value={marketStore} onChange={(e) => setMarketStore(e.target.value)}>
+                  <option value="all">Barcha doʻkonlar</option>
+                  {stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </select>
+              </div>
+              <div className="products-grid">
+                {activeProducts.map((p, i) => (
+                  <ProductCard
+                    key={p.id}
+                    product={p}
+                    i={i}
+                    onOpenCart={(sid) => {
+                      setQuickPromo(null);
+                      setCartStore(sid);
+                      setCartOpen(true);
+                    }}
+                  />
+                ))}
+              </div>
+            </>
+          )}
+
           {tab === 'promos' && (
             <>
-              <h2 className="tgapp__h">Aksiyalar</h2>
-              <div className="promos-grid">{promos.map((p, i) => <PromoCard key={p.id} p={p} i={i} />)}</div>
+              <h2 className="tgapp__h">50% Aksiyalar</h2>
+              <div className="promos-grid">
+                {promos.filter((p) => !p.pausedBySub).map((p, i) => (
+                  <PromoCard
+                    key={p.id}
+                    p={p}
+                    i={i}
+                    onReserve={(pr) => {
+                      setQuickPromo(pr);
+                      setCartStore(pr.storeId);
+                      setCartOpen(true);
+                    }}
+                  />
+                ))}
+              </div>
             </>
           )}
 
@@ -133,20 +204,38 @@ export default function TgPage() {
                 </div>
               </div>
               <div className="sheet__stats">
-                <div><b>{reports.filter((r) => r.storeId === open.id && r.status === 'verified').length}</b><span>tasdiqlangan</span></div>
-                <div><b>{reports.filter((r) => r.storeId === open.id && r.status === 'pending').length}</b><span>tekshiruvda</span></div>
-                <div><b>{promos.filter((p) => p.storeId === open.id).length}</b><span>aksiya</span></div>
+                <div><b>{products.filter((p) => p.storeId === open.id && p.status === 'active').length}</b><span>tovar</span></div>
+                <div><b>{promos.filter((p) => p.storeId === open.id && !p.pausedBySub).length}</b><span>aksiya</span></div>
+                <div><b>{reports.filter((r) => r.storeId === open.id && r.status === 'verified').length}</b><span>shikoyat</span></div>
               </div>
-              <button className="btn btn--alarm" style={{ width: '100%', justifyContent: 'center' }} onClick={() => { setReportStore(open.id); setTab('report'); setOpen(null); }}>
-                {Icon.send} Shu do'kon haqida xabar berish
-              </button>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <button
+                  className="btn btn--ink"
+                  style={{ width: '100%', justifyContent: 'center' }}
+                  onClick={() => {
+                    setMarketStore(open.id);
+                    setTab('market');
+                    setOpen(null);
+                  }}
+                >
+                  {Icon.bag} Doʻkondan oldindan bron qilish
+                </button>
+                <button className="btn btn--alarm" style={{ width: '100%', justifyContent: 'center' }} onClick={() => { setReportStore(open.id); setTab('report'); setOpen(null); }}>
+                  {Icon.send} Shu do'kon haqida xabar berish
+                </button>
+              </div>
             </motion.div>
           </>
         )}
       </AnimatePresence>
 
-      <nav className="tgapp__tabs">
-        {([['near', "Do'konlar", Icon.pin], ['promos', 'Aksiyalar', '%'], ['report', 'Xabar', Icon.camera]] as const).map(([k, l, ic]) => (
+      <nav className="tgapp__tabs" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+        {([
+          ['near', "Do'kon", Icon.pin],
+          ['market', 'Bron', Icon.bag],
+          ['promos', 'Aksiya', '%'],
+          ['report', 'Xabar', Icon.camera],
+        ] as const).map(([k, l, ic]) => (
           <button key={k} onClick={() => switchTab(k)} aria-current={tab === k}>
             {tab === k && <motion.span layoutId="tgtab" className="tgapp__pill" transition={{ type: 'spring', stiffness: 500, damping: 36 }} />}
             <span className="tgapp__ic">{ic}</span>
@@ -154,6 +243,16 @@ export default function TgPage() {
           </button>
         ))}
       </nav>
+
+      <CartDrawer
+        open={cartOpen}
+        initialStoreId={cartStore}
+        quickPromo={quickPromo}
+        onClose={() => {
+          setCartOpen(false);
+          setQuickPromo(null);
+        }}
+      />
     </div>
   );
 }

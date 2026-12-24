@@ -7,6 +7,7 @@ class ReportFlow(StatesGroup):
     new_store = State()
     photo_product = State()
     photo_date = State()
+    video = State()
     product = State()
     expiry = State()
     confirm = State()

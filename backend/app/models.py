@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from sqlalchemy import JSON, Date, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base, utcnow
@@ -78,6 +78,9 @@ class Promo(Base):
     ends_at: Mapped[datetime] = mapped_column(DateTime, index=True)
     qty: Mapped[int] = mapped_column(Integer, default=1)
     tag: Mapped[str] = mapped_column(String(40), default="Aksiya")
+    market_plus: Mapped[bool] = mapped_column(Boolean, default=False)
+    billing_source: Mapped[str] = mapped_column(String(20), default="standard")
+    paused_by_sub: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
@@ -87,3 +90,78 @@ class OwnerToken(Base):
     token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
     store_id: Mapped[str] = mapped_column(ForeignKey("stores.id"), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class Subscription(Base):
+    __tablename__ = "subscriptions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    store_id: Mapped[str] = mapped_column(ForeignKey("stores.id"), unique=True, index=True)
+    plan: Mapped[str] = mapped_column(String(30), default="monthly_pro")
+    price_paid: Mapped[int] = mapped_column(Integer, default=149_000)
+    starts_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    ends_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+    status: Mapped[str] = mapped_column(String(20), default="active")
+
+
+class Product(Base):
+    __tablename__ = "products"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    store_id: Mapped[str] = mapped_column(ForeignKey("stores.id"), index=True)
+    name: Mapped[str] = mapped_column(String(150))
+    category: Mapped[str] = mapped_column(String(60), default="Oziq-ovqat")
+    price: Mapped[int] = mapped_column(Integer)
+    sale_price: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    sale_ends_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    stock_qty: Mapped[int] = mapped_column(Integer, default=0)
+    reserved_qty: Mapped[int] = mapped_column(Integer, default=0)
+    unit: Mapped[str] = mapped_column(String(16), default="dona")
+    market_plus: Mapped[bool] = mapped_column(Boolean, default=False)
+    billing_source: Mapped[str] = mapped_column(String(20), default="standard")
+    status: Mapped[str] = mapped_column(String(20), default="active", index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    @property
+    def available_qty(self) -> int:
+        return max(0, self.stock_qty - self.reserved_qty)
+
+
+class Reservation(Base):
+    __tablename__ = "reservations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    code: Mapped[str] = mapped_column(String(8), index=True)
+    store_id: Mapped[str] = mapped_column(ForeignKey("stores.id"), index=True)
+    customer_name: Mapped[str] = mapped_column(String(120))
+    customer_phone: Mapped[str] = mapped_column(String(40))
+    note: Mapped[str] = mapped_column(Text, default="")
+    pickup_slot: Mapped[str] = mapped_column(String(16))
+    pickup_at: Mapped[datetime] = mapped_column(DateTime)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+    extended: Mapped[bool] = mapped_column(Boolean, default=False)
+    total_amount: Mapped[int] = mapped_column(Integer, default=0)
+    saved_amount: Mapped[int] = mapped_column(Integer, default=0)
+    payment_method: Mapped[str] = mapped_column(String(20), default="at_pickup")
+    payment_status: Mapped[str] = mapped_column(String(20), default="unpaid")
+    status: Mapped[str] = mapped_column(String(20), default="pending", index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    items: Mapped[list["ReservationItem"]] = relationship(
+        back_populates="reservation", cascade="all, delete-orphan"
+    )
+
+
+class ReservationItem(Base):
+    __tablename__ = "reservation_items"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    reservation_id: Mapped[int] = mapped_column(ForeignKey("reservations.id", ondelete="CASCADE"), index=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id"), index=True)
+    name: Mapped[str] = mapped_column(String(150))
+    qty: Mapped[int] = mapped_column(Integer)
+    unit: Mapped[str] = mapped_column(String(16), default="dona")
+    unit_price: Mapped[int] = mapped_column(Integer)
+    original_price: Mapped[int] = mapped_column(Integer)
+
+    reservation: Mapped[Reservation] = relationship(back_populates="items")

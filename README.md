@@ -20,13 +20,14 @@ npm test         # vitest
 
 | Sahifa | Nima |
 |---|---|
-| `/` | Bosh sahifa |
+| `/` | Bosh sahifa (Sifat nazorati + Click & Collect vitrinasi) |
+| `/market` | **Click & Collect Bozor** — do'konlar katalogi, MarketPlus, savat va oldindan bronlar (`Mening bronlarim`) |
 | `/map` | Yaqin do'konlar xaritasi |
 | `/report` | Shikoyat yuborish (4 qadam) |
-| `/reports`, `/promos` | Shikoyatlar lentasi, aksiyalar |
+| `/reports`, `/promos` | Shikoyatlar lentasi, 50% aksiyalar (to'g'ridan-to'g'ri bron qilish bilan) |
 | `/admin` | Moderatsiya paneli (demo kirish) |
-| `/cabinet` | Do'kon egasi kabineti (demo kirish) |
-| `/tg` | Telegram Web App |
+| `/cabinet` | **Do'kon egasi kabineti** — bronlarni qabul qilish ("Tayyor" va PIN bilan topshirish), katalog, Oylik Obuna / Pay-per-post (50% aksiya) va MarketPlus |
+| `/tg` | Telegram Web App (Do'konlar, Bron katalogi, Aksiyalar, Shikoyat) |
 
 `/admin` sahifasidagi **Demo bazani tiklash** tugmasi hamma narsani boshlang'ich holatga qaytaradi.
 
@@ -66,8 +67,10 @@ Docs: http://localhost:8000/docs. SQLite by default; set `DATABASE_URL` for Post
 
 | Endpoint | Access |
 |---|---|
-| `GET /api/stores?lat=&lng=&radiusKm=&grade=&q=`, `GET /api/stores/{id}` (+ `/reports`, `/promos`) | public |
+| `GET /api/stores?lat=&lng=&radiusKm=&grade=&q=`, `GET /api/stores/{id}` (+ `/products`, `/reports`, `/promos`) | public |
+| `GET /api/products?storeId=&category=&marketPlus=&discount50=&q=` | public |
+| `POST /api/reservations`, `GET /api/reservations/{id}`, `POST /api/reservations/{id}/pay\|extend\|cancel` | public |
 | `GET /api/reports?status=&storeId=`, `GET /api/reports/{id}`, `GET /api/promos` | public |
 | `POST /api/reports` (multipart: 2 photos, `storeId` or `newStore*`, optional Telegram `initData`) | public, rate-limited |
-| `/api/owner/*` — store, reports, reply, promos | `X-Owner-Token` |
+| `/api/owner/*` — store, subscription (PRO / expire), products (50% tariff check), reservations (ready / PIN complete), reports, promos | `X-Owner-Token` |
 | `/api/admin/*` — queue, verify/reject, owner tokens, stats, reset-demo | `Authorization: Bearer ADMIN_TOKEN` |

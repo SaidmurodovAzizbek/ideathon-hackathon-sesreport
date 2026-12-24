@@ -96,7 +96,7 @@ async def from_webapp(message: Message, state: FSMContext, db: JsonStorage) -> N
     await state.set_state(ReportFlow.photo_product)
     store = find_store(data["store_id"], db.stores)
     await message.answer(
-        f"🗺 Web App'dan qabul qilindi: <b>{escape(data['product'])}</b> — {escape(store['name'])}.\nEndi 2 ta rasm kerak.",
+        f"🗺 Web App'dan qabul qilindi: <b>{escape(data['product'])}</b> — {escape(store['name'])}.\nEndi 2 ta jonli rasm va 1 ta jonli video kerak.",
         reply_markup=cancel_kb(),
     )
     await message.answer(t.ASK_PHOTO_PRODUCT)

@@ -31,7 +31,7 @@ def summary(data: dict, extra=()) -> str:
     ]
     if data.get("note"):
         lines.append(f"💬 {escape(data['note'])}")
-    lines.append("🖼 Rasmlar: 2 ta")
+    lines.append("🖼 Rasmlar: 2 ta · 🎥 Jonli video: 1 ta")
     return "\n".join(lines)
 
 
@@ -130,6 +130,24 @@ async def photo_product(message: Message, state: FSMContext, db: JsonStorage) ->
 async def photo_date(message: Message, state: FSMContext, db: JsonStorage) -> None:
     if not await _take_photo(message, state, db):
         return
+    await state.set_state(ReportFlow.video)
+    await message.answer(t.ASK_VIDEO)
+
+
+@router.message(ReportFlow.video)
+async def take_live_video(message: Message, state: FSMContext, db: JsonStorage) -> None:
+    if message.forward_origin is not None:
+        await message.answer("🚫 Uzatilgan (forward) video qabul qilinmaydi — hozir o'zingiz dumaloq jonli video yozing!")
+        return
+    # Only Telegram video_note (round live video) cannot be picked from gallery
+    if not message.video_note:
+        await message.answer(t.NEED_LIVE_VIDEO)
+        return
+    vn = message.video_note
+    if is_duplicate_photo(db.reports, vn.file_unique_id):
+        await message.answer(t.DUP_VIDEO)
+        return
+    await state.update_data(video=vn.file_id, video_type="video_note", video_uid=vn.file_unique_id)
     data = await state.get_data()
     if data.get("product") and data.get("expired_on"):  # prefilled by the Web App
         await _ask_confirm(message, state, db)
@@ -192,6 +210,9 @@ async def send(cb: CallbackQuery, state: FSMContext, db: JsonStorage, bot: Bot, 
             "note": data.get("note", ""),
             "photos": data["photos"],
             "photo_uids": data["photo_uids"],
+            "video": data.get("video"),
+            "video_type": data.get("video_type"),
+            "video_uid": data.get("video_uid"),
             "lat": data.get("lat"),
             "lng": data.get("lng"),
             "source": "webapp" if data.get("from_webapp") else "telegram",

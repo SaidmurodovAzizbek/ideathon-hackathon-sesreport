@@ -31,11 +31,14 @@ export interface Report {
   author: string;
   photoTone: string; // placeholder colour when there is no photo
   photos?: string[]; // [product, expiry label]
+  video?: string; // live-recorded video data URL
   reply?: { text: string; at: string };
   rejectReason?: string;
   lat?: number;
   lng?: number;
 }
+
+export type BillingSource = 'standard' | 'subscription' | 'pay_per_post';
 
 export interface Promo {
   id: string;
@@ -47,4 +50,78 @@ export interface Promo {
   endsAt: string; // ISO datetime
   qty: number;
   tag: string;
+  marketPlus?: boolean;
+  billingSource?: BillingSource;
+  pausedBySub?: boolean;
+}
+
+export type ProductUnit = 'dona' | 'kg' | 'litr';
+export type ProductStatus = 'active' | 'paused_limit';
+
+export interface Product {
+  id: string;
+  storeId: string;
+  name: string;
+  category: string;
+  price: number;
+  salePrice?: number;
+  saleEndsAt?: string;
+  stockQty: number;
+  reservedQty: number;
+  unit: ProductUnit;
+  image?: string;
+  video?: string;
+  tone: string;
+  marketPlus?: boolean;
+  billingSource: BillingSource;
+  status: ProductStatus;
+  createdAt: string;
+}
+
+export interface Subscription {
+  storeId: string;
+  plan: 'monthly_pro';
+  pricePaid: number;
+  startedAt: string;
+  endsAt: string;
+  status: 'active' | 'expired';
+}
+
+export interface CartItem {
+  productId: string;
+  storeId: string;
+  qty: number;
+}
+
+export interface ReservationItem {
+  productId: string;
+  name: string;
+  qty: number;
+  unit: ProductUnit;
+  unitPrice: number;
+  originalPrice: number;
+}
+
+export type ReservationStatus = 'pending' | 'ready' | 'completed' | 'cancelled' | 'expired';
+export type PaymentMethod = 'at_pickup' | 'online';
+export type PaymentStatus = 'unpaid' | 'paid' | 'refunded';
+
+export interface Reservation {
+  id: string;
+  code: string;
+  storeId: string;
+  customerName: string;
+  customerPhone: string;
+  note: string;
+  pickupSlot: string;
+  pickupAt: string;
+  expiresAt: string;
+  extended?: boolean;
+  items: ReservationItem[];
+  totalAmount: number;
+  savedAmount: number;
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
+  status: ReservationStatus;
+  createdAt: string;
 }

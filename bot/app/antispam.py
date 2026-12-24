@@ -22,8 +22,14 @@ def check_limits(reports: list[dict], user_id: int, store_id: str, now: float | 
 
 
 def is_duplicate_photo(reports: list[dict], file_unique_id: str) -> bool:
-    """Match by Telegram file_unique_id or Web App photo sha256."""
-    return any(file_unique_id in r.get("photo_uids", []) or file_unique_id in r.get("photo_hashes", []) for r in reports)
+    """Match by Telegram file_unique_id or Web App photo/video sha256."""
+    return any(
+        file_unique_id in r.get("photo_uids", [])
+        or file_unique_id in r.get("photo_hashes", [])
+        or file_unique_id == r.get("video_uid")
+        or file_unique_id == r.get("video_hash")
+        for r in reports
+    )
 
 
 class ThrottlingMiddleware(BaseMiddleware):

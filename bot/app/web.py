@@ -25,8 +25,9 @@ from .validation import overdue_days
 log = logging.getLogger(__name__)
 
 MAX_PHOTO = 8 * 1024 * 1024
+MAX_VIDEO = 15 * 1024 * 1024
 INIT_DATA_TTL = 24 * 3600
-PHOTO_MAX_AGE = 15 * 60  # photos must be taken within the last 15 minutes
+PHOTO_MAX_AGE = 15 * 60  # photos and video must be captured within the last 15 minutes
 
 BOT, DB, SETTINGS = web.AppKey("bot", Bot), web.AppKey("db", JsonStorage), web.AppKey("settings", Settings)
 
@@ -72,6 +73,8 @@ async def report(request: web.Request) -> web.Response:
         raw = json.loads(str(form.get("payload", "{}")))
         data = parse_payload(raw, db.stores)
         check_photo_times(raw.get("photosTakenAt", []))
+        if raw.get("videoTakenAt"):
+            check_photo_times([raw["videoTakenAt"]])
     except ValueError as e:
         return err(str(e))
 
@@ -91,6 +94,24 @@ async def report(request: web.Request) -> web.Response:
     if photos and (hashes[0] == hashes[1] or any(is_duplicate_photo(db.reports, h) for h in hashes)):
         return err(t.DUP_PHOTO)
 
+    video_bytes: bytes | None = None
+    video_name = "video.webm"
+    video_hash: str | None = None
+    vf = form.get("video0")
+    if isinstance(vf, web.FileField):
+        if not (vf.content_type or "").startswith("video/"):
+            return err("Faqat jonli video qabul qilinadi")
+        vb = vf.file.read(MAX_VIDEO + 1)
+        if len(vb) > MAX_VIDEO:
+            return err("Video hajmi juda katta (max 15 MB)")
+        video_hash = hashlib.sha256(vb).hexdigest()
+        if is_duplicate_photo(db.reports, video_hash):
+            return err(t.DUP_VIDEO)
+        video_bytes = vb
+        video_name = "video.mp4" if "mp4" in (vf.content_type or "") else "video.webm"
+    elif not no_photos and not settings.allow_no_photos:
+        return err("Jonli video dalil ham kerak (galereyadan yuklab bo'lmaydi)")
+
     limit_key = f"new:{data['new_store']['name'].lower()}" if "new_store" in data else data["store_id"]
     if e := check_limits(db.reports, user.id, limit_key):
         return err(e, 429)
@@ -99,14 +120,21 @@ async def report(request: web.Request) -> web.Response:
     store_name = data["new_store"]["name"] if "new_store" in data else find_store(data["store_id"], db.stores)["name"]
     caption = f"🧾 Web App orqali: <b>{escape(data['product'])}</b> — {escape(store_name)}"
     msgs = []
+    vid_msg = None
     try:
         if photos:
             msgs = await bot.send_media_group(
                 user.id,
                 [InputMediaPhoto(media=BufferedInputFile(b, f"p{i}.jpg"), caption=caption if i == 0 else None) for i, b in enumerate(photos)],
             )
+            if video_bytes:
+                vid_msg = await bot.send_video(
+                    user.id,
+                    BufferedInputFile(video_bytes, video_name),
+                    caption="🎥 Jonli video dalil",
+                )
         else:
-            await bot.send_message(user.id, caption + "\n⚠️ Test rejimi: rasmsiz yuborildi")
+            await bot.send_message(user.id, caption + "\n⚠️ Test rejimi: rasm va videosiz yuborildi")
     except TelegramForbiddenError:
         return err("Avval botga /start yozing, keyin qayta yuboring", 403)
     except TelegramAPIError as e:
@@ -130,6 +158,10 @@ async def report(request: web.Request) -> web.Response:
             "photos": [m.photo[-1].file_id for m in msgs],
             "photo_uids": [m.photo[-1].file_unique_id for m in msgs],
             "photo_hashes": hashes,
+            "video": vid_msg.video.file_id if vid_msg and vid_msg.video else None,
+            "video_type": "video" if vid_msg else None,
+            "video_uid": vid_msg.video.file_unique_id if vid_msg and vid_msg.video else None,
+            "video_hash": video_hash,
             "lat": data["lat"],
             "lng": data["lng"],
             "source": "webapp" if photos else "webapp (rasmsiz test)",
@@ -155,11 +187,39 @@ async def health(_: web.Request) -> web.Response:
 
 
 def build_app(bot: Bot, db: JsonStorage, settings: Settings) -> web.Application:
-    app = web.Application(client_max_size=2 * MAX_PHOTO + 64 * 1024)
+    app = web.Application(client_max_size=2 * MAX_PHOTO + MAX_VIDEO + 128 * 1024)
     app[BOT], app[DB], app[SETTINGS] = bot, db, settings
     app.router.add_post("/api/webapp/report", report)
     app.router.add_get("/api/stores", stores)
     app.router.add_get("/api/health", health)
+
+    # Single-service mode (e.g. Render): serve compiled frontend/dist from aiohttp
+    static_dir = settings.static_dir
+    if static_dir and (static_dir / "index.html").is_file():
+        root = static_dir.resolve()
+        index_file = root / "index.html"
+
+        async def spa_handler(request: web.Request) -> web.StreamResponse:
+            rel = request.match_info.get("path", "").lstrip("/")
+            if rel.startswith("api/"):
+                return err("Topilmadi", 404)
+            if rel:
+                candidate = (root / rel).resolve()
+                try:
+                    candidate.relative_to(root)
+                except ValueError:
+                    return err("Ruxsat yo'q", 403)
+                if candidate.is_file():
+                    resp = web.FileResponse(candidate)
+                    if rel.startswith("assets/"):
+                        resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+                    return resp
+            resp = web.FileResponse(index_file)
+            resp.headers["Cache-Control"] = "no-cache"
+            return resp
+
+        app.router.add_get("/", spa_handler)
+        app.router.add_get("/{path:.*}", spa_handler)
     return app
 
 

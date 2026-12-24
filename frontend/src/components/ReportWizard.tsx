@@ -27,7 +27,7 @@ type Props = {
   onDone?: (d: WizardData, id: string) => void;
 };
 
-const STEPS = ['Joy', 'Rasmlar', 'Mahsulot', 'Tasdiqlash'] as const;
+const STEPS = ['Joy', 'Kamera', 'Mahsulot', 'Tasdiqlash'] as const;
 const PHOTO_SLOTS = [
   { label: "Mahsulotning o'zi", hint: "Mahsulot to'liq kadrga tushsin" },
   { label: 'Yaroqlilik muddati', hint: 'Sana yozilgan joyni yaqindan, aniq oling' },
@@ -42,7 +42,8 @@ export default function ReportWizard({ mode = 'web', tg, initialStore, onDone }:
   const [d, setD] = useState<WizardData>({ storeId: initialStore ?? '', product: '', category: CATEGORIES[0], expiredOn: '', note: '', author: '' });
   const [newStore, setNewStore] = useState<NewStore | null>(null);
   const [shots, setShots] = useState<(Shot | null)[]>([null, null]);
-  const [cam, setCam] = useState<number | null>(null);
+  const [videoShot, setVideoShot] = useState<Shot | null>(null);
+  const [cam, setCam] = useState<number | 'video' | null>(null);
   const [skipPhotos, setSkipPhotos] = useState(false);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -67,7 +68,10 @@ export default function ReportWizard({ mode = 'web', tg, initialStore, onDone }:
         if (newStore.name.trim().length < 2) return "Yangi do'kon nomini yozing";
       } else if (!d.storeId) return "Do'konni tanlang yoki yangisini qo'shing";
     }
-    if (name === 'Rasmlar' && !skipPhotos && shots.some((p) => !p)) return 'Ikkala rasm ham kerak: mahsulot va yaroqlilik muddati';
+    if (name === 'Kamera' && !skipPhotos) {
+      if (shots.some((p) => !p)) return 'Ikkala rasm ham kerak: mahsulot va yaroqlilik muddati';
+      if (!videoShot) return 'Jonli video ham oling (galereyadan yuklab bo\'lmaydi)';
+    }
     if (name === 'Mahsulot') {
       if (d.product.trim().length < 2) return 'Mahsulot nomini yozing';
       if (!d.expiredOn) return 'Yaroqlilik muddatini kiriting';
@@ -91,6 +95,7 @@ export default function ReportWizard({ mode = 'web', tg, initialStore, onDone }:
     const chk = canReport(db.reportLog(), key);
     if (!chk.ok) return setErr(chk.reason);
     const photos = skipPhotos ? [] : shots.map((s) => s!.dataUrl);
+    const video = skipPhotos ? undefined : videoShot?.dataUrl;
     const here = geo.pos ? { lat: geo.pos[0], lng: geo.pos[1] } : {};
     setBusy(true);
     setErr('');
@@ -106,8 +111,10 @@ export default function ReportWizard({ mode = 'web', tg, initialStore, onDone }:
             note: d.note.trim(),
             ...here,
             photosTakenAt: skipPhotos ? [] : shots.map((s) => s!.takenAt),
+            ...(videoShot && !skipPhotos ? { videoTakenAt: videoShot.takenAt } : {}),
           },
           photos,
+          video,
         );
         db.logReport(key);
         setDone({ id: String(r.id), viaBot: true });
@@ -115,7 +122,16 @@ export default function ReportWizard({ mode = 'web', tg, initialStore, onDone }:
         return;
       }
       const storeId = newStore ? db.addStore(newStore) : d.storeId;
-      const r = db.addReport({ ...d, storeId, product: d.product.trim(), author: d.author.trim() || 'Anonim', source: mode === 'tg' ? 'telegram' : 'web', photos: photos.length ? photos : undefined, ...here });
+      const r = db.addReport({
+        ...d,
+        storeId,
+        product: d.product.trim(),
+        author: d.author.trim() || 'Anonim',
+        source: mode === 'tg' ? 'telegram' : 'web',
+        photos: photos.length ? photos : undefined,
+        video,
+        ...here,
+      });
       db.logReport(key);
       setDone({ id: r.id, viaBot: false });
       onDone?.(d, r.id);
@@ -180,10 +196,10 @@ export default function ReportWizard({ mode = 'web', tg, initialStore, onDone }:
               />
             )}
 
-            {name === 'Rasmlar' && (
+            {name === 'Kamera' && (
               <>
                 <p className="muted" style={{ margin: '0 0 14px', fontSize: 15 }}>
-                  📷 Faqat <b>jonli kamera</b> orqali — rasmga olingan vaqt va joy avtomatik shtamplanadi. Galereyadan yuklab bo'lmaydi.
+                  📷 Faqat <b>jonli kamera</b> orqali (2 ta rasm + 1 ta qisqa jonli video) — vaqt va joy avtomatik shtamplanadi. Galereyadan yuklash taqiqlangan.
                 </p>
                 <div className="wz-photos">
                   {PHOTO_SLOTS.map((slot, k) => (
@@ -197,13 +213,34 @@ export default function ReportWizard({ mode = 'web', tg, initialStore, onDone }:
                         <span className="drop__hint">
                           {Icon.camera}
                           <b>{slot.label}</b>
-                          <small>Kamerani ochish</small>
+                          <small>Jonli rasm olish</small>
                         </span>
                       )}
                       <span className="drop__n">{k + 1}</span>
                     </button>
                   ))}
                 </div>
+                <button
+                  type="button"
+                  className="drop wz-video-slot"
+                  data-filled={!!videoShot}
+                  onClick={() => setCam('video')}
+                  style={{ marginTop: 14, width: '100%', aspectRatio: '16/9' }}
+                >
+                  {videoShot ? (
+                    <>
+                      <video src={videoShot.dataUrl} muted playsInline controls style={{ width: '100%', height: '100%', objectFit: 'cover' }} onClick={(e) => e.stopPropagation()} />
+                      <span className="drop__retake">↻ Videoni qayta olish ({videoShot.durationSec ?? '—'} s)</span>
+                    </>
+                  ) : (
+                    <span className="drop__hint">
+                      <span style={{ fontSize: 28 }}>🎥</span>
+                      <b>Jonli video dalil (max 15 soniya)</b>
+                      <small>Videokamerani ochish — galereyadan qabul qilinmaydi</small>
+                    </span>
+                  )}
+                  <span className="drop__n">3</span>
+                </button>
                 {ALLOW_SKIP_PHOTOS && (
                   <button
                     type="button"
@@ -213,7 +250,7 @@ export default function ReportWizard({ mode = 'web', tg, initialStore, onDone }:
                       go(step + 1);
                     }}
                   >
-                    ⏭ Rasmsiz davom etish <span className="mono">TEST REJIMI</span>
+                    ⏭ Rasm va videosiz davom etish <span className="mono">TEST REJIMI</span>
                   </button>
                 )}
               </>
@@ -265,9 +302,19 @@ export default function ReportWizard({ mode = 'web', tg, initialStore, onDone }:
                 <Row k="Sizning joyingiz" v={geo.pos ? `${geo.pos[0].toFixed(4)}, ${geo.pos[1].toFixed(4)}` : "aniqlanmadi"} />
                 {d.note && <Row k="Izoh" v={d.note} />}
                 {skipPhotos ? (
-                  <Row k="Rasmlar" v="o'tkazib yuborildi (test)" />
+                  <Row k="Rasm va video" v="o'tkazib yuborildi (test)" />
                 ) : (
-                  <div className="receipt__photos">{shots.map((p, i) => p && <img key={i} src={p.dataUrl} alt="" />)}</div>
+                  <div className="receipt__photos">
+                    {shots.map((p, i) => p && <img key={i} src={p.dataUrl} alt="" />)}
+                    {videoShot && (
+                      <video
+                        src={videoShot.dataUrl}
+                        controls
+                        playsInline
+                        style={{ width: 120, height: 96, objectFit: 'cover', border: 'var(--bw) solid var(--ink)', borderRadius: 8 }}
+                      />
+                    )}
+                  </div>
                 )}
                 <div className="receipt__foot mono">* yolg'on xabar uchun hisob bloklanadi</div>
               </div>
@@ -298,15 +345,26 @@ export default function ReportWizard({ mode = 'web', tg, initialStore, onDone }:
       <AnimatePresence>
         {cam !== null && (
           <CameraCapture
-            label={PHOTO_SLOTS[cam].label}
-            hint={PHOTO_SLOTS[cam].hint}
+            mode={cam === 'video' ? 'video' : 'photo'}
+            maxDurationSec={15}
+            label={cam === 'video' ? 'Jonli video dalil' : PHOTO_SLOTS[cam].label}
+            hint={
+              cam === 'video'
+                ? 'Mahsulot va yaroqlilik sanasini bir kadrda video qiling (max 15 s)'
+                : PHOTO_SLOTS[cam].hint
+            }
             coords={geo.pos}
             onClose={() => setCam(null)}
             onCapture={(s) => {
-              setShots((p) => p.map((x, i) => (i === cam ? s : x)));
               setSkipPhotos(false);
               setErr('');
-              setCam(cam === 0 && !shots[1] ? 1 : null);
+              if (cam === 'video') {
+                setVideoShot(s);
+                setCam(null);
+              } else {
+                setShots((p) => p.map((x, i) => (i === cam ? s : x)));
+                setCam(cam === 0 && !shots[1] ? 1 : !videoShot ? 'video' : null);
+              }
             }}
           />
         )}
